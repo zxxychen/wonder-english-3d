@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>手机体感采集端 — WonderEnglish 3D</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="mobile-page">
+  <header class="mobile-header">
+    <div>
+      <div style="font-weight:900;font-size:15px;">📱 手机体感摄像头</div>
+      <div id="conn-status" style="font-size:12px;color:#fbbf24;">连接房间中...</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <input
+        id="room-input"
+        type="text"
+        maxlength="6"
+        placeholder="房间号"
+        style="width:76px;padding:6px 10px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font-weight:800;text-align:center;"
+      />
+      <button id="join-btn" class="btn btn-primary btn-sm">连接</button>
+    </div>
+  </header>
+
+  <!-- Camera & Skeleton Preview -->
+  <section class="mobile-camera-stage">
+    <video id="cam-video" autoplay playsinline muted></video>
+    <canvas id="cam-overlay"></canvas>
+    <div id="engine-badge" class="cam-overlay-badge">📷 点击下方开启摄像头</div>
+    <div class="cam-telemetry">
+      <span id="tele-move">走位: 居中</span>
+      <span id="tele-arms">双臂: 放下</span>
+      <span id="tele-gesture">动作: 待机</span>
+    </div>
+  </section>
+
+  <!-- Camera Controls -->
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button id="start-cam-btn" class="btn btn-success" style="flex:1;">🎥 开启前置体感摄像头</button>
+    <button id="calibrate-btn" class="btn btn-ghost btn-sm" style="background:#0f766e;color:#fff;border:none;">🎯 校准站姿</button>
+    <button id="flip-cam-btn" class="btn btn-ghost btn-sm" style="background:#334155;color:#fff;border:none;">🔄 切换镜头</button>
+    <button id="toggle-mode-btn" class="btn btn-ghost btn-sm" style="background:#334155;color:#fff;border:none;">⚡ AI骨骼/极速</button>
+  </div>
+
+  <!-- Live Voice & TV Sync Panel -->
+  <section class="mobile-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <span style="font-size:13px;color:#94a3b8;font-weight:700;" id="tv-npc-label">等待电视端同步...</span>
+      <span id="tv-level-pill" class="pill" style="background:rgba(79,110,247,0.25);color:#bfdbfe;">L1</span>
+    </div>
+    <div id="tv-npc-line" style="font-size:15px;font-weight:800;color:#f8fafc;line-height:1.4;">
+      站在镜头前 1.5–2.5 米，左右移动、跳跃、挥手都会同步到电视主角！
+    </div>
+    <div id="mobile-choices" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+    <button id="mobile-mic-btn" class="mic-big-btn">🎤 点击说话（同步给电视 NPC）</button>
+  </section>
+
+  <!-- Backup Touch Action Pad (great for testing or handheld mode) -->
+  <section class="mobile-panel">
+    <div style="font-size:12px;color:#94a3b8;font-weight:700;">🎮 备用触控摇杆 / 快捷动作（无需摄像头也可随时测试）</div>
+    <div class="mobile-action-grid">
+      <button class="mobile-pad-btn" data-dir="left">⬅️ 左走</button>
+      <button class="mobile-pad-btn" data-dir="forward">⬆️ 前进</button>
+      <button class="mobile-pad-btn" data-dir="back">⬇️ 后退</button>
+      <button class="mobile-pad-btn" data-dir="right">➡️ 右走</button>
+      <button class="mobile-pad-btn" data-act="jump" style="background:#2563eb;">🦘 跳跃</button>
+      <button class="mobile-pad-btn" data-act="wave" style="background:#059669;">👋 挥手</button>
+      <button class="mobile-pad-btn" data-act="demo" style="background:#d97706;">🎬 看NPC示范</button>
+      <button class="mobile-pad-btn" data-say="Hello!" style="background:#7c3aed;">💬 Hello</button>
+    </div>
+  </section>
+
+  <script type="module" src="/js/mobile-app.js"></script>
+</body>
+</html>

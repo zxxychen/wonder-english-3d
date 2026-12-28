@@ -1,2 +1,39 @@
-# wonder-english-3d
-WonderEnglish 3D — Immersive Nintendo-style 3D children's English learning world with level-constrained AI NPCs, listen-and-shadow theater, and mobile camera motion capture.
+# WonderEnglish 3D — 客厅沉浸式体感 AI 英语学习世界
+
+一款基于 **电视大屏 3D 世界 + 手机摄像头体感映射 + 分级受控 AI NPC + 家长学习复盘** 的儿童沉浸式英语学习应用（MVP 原型）。
+
+## 核心特性
+
+- **课本驱动 3D 世界**：预置 3 套课本主题场景（水果超市 / 快乐动物园 / 温馨小家），支持家长在后台录入任意课本词汇与句型，即时生成新的 3D 学习场景与任务。
+- **分级受控 AI NPC**：内置 `L1 启蒙 (3–6岁)` / `L2 进阶 (6–9岁)` / `L3 流利 (9–12岁)` 三档英语能力约束 + 服务端句长/难度审计器；支持接入任意 OpenAI 兼容大模型 API（OpenAI / DeepSeek / 通义千问 / Gemini 等），无 Key 时自动运行内置分级情景演示引擎。
+- **手机扫码体感联动电视**：服务端自动生成局域网 HTTPS 证书，手机扫码打开即可通过摄像头捕捉孩子动作（左右走动、跳跃、挥手打招呼、双臂实时跟随）并低延迟映射到电视 3D 主角；同时支持单机电脑直接用本机摄像头或键盘体验。
+- **家长复盘报告**：自动整理每次聊天的目标词句覆盖率、亮点句子、温和纠偏建议、对话全文与亲子延伸练习。
+
+## 快速启动
+
+环境要求：**Python 3.10+**（无需安装 Node.js 或额外依赖包）。
+
+```bash
+# Windows
+py run.py
+
+# macOS / Linux
+python3 run.py
+```
+
+启动后终端会打印访问地址：
+- **本机快速体验（HTTP）**：`http://localhost:8080`
+- **电视与手机局域网联动（HTTPS）**：`https://<你的局域网IP>:8443`
+
+> 首次在手机浏览器扫码访问局域网 HTTPS 地址时，浏览器会提示自签名证书安全确认，点击「高级 → 继续前往」即可正常开启手机摄像头与麦克风。
+
+## 页面导航
+
+- `/` — 首页导航
+- `/tv` — 电视大屏 3D 游戏世界（展示扫码配对二维码）
+- `/mobile` — 手机体感采集与语音对话端
+- `/parent` — 家长中心（课本编辑器、英语等级设置、大模型 API 配置、学习复盘报告）
+
+## 详细架构文档
+
+完整软硬件连接方案、姿态映射协议与分级引擎设计请查看 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。

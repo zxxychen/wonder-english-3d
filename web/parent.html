@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>家长复盘与 1v1 月度定制中心 — WonderEnglish 3D</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="parent-page">
+  <nav class="parent-nav">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <a href="/" class="btn btn-ghost btn-sm">🏠 首页</a>
+      <strong style="font-size:18px;">👨‍👩‍👧 WonderEnglish 家长中心</strong>
+      <select id="parent-child-select" class="form-control" style="padding:6px 12px;font-weight:800;"></select>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="/studio" class="btn btn-ghost btn-sm">🛠️ 顾问工作台</a>
+      <a id="open-tv-link" href="/tv" class="btn btn-primary btn-sm">📺 进入宝贝专属 3D 世界</a>
+    </div>
+  </nav>
+
+  <main class="parent-main">
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="reports">📊 聊天总结与 1v1 点评</button>
+      <button class="tab-btn" data-tab="monthly">📅 提交本月教材定制需求 (1v1服务)</button>
+      <button class="tab-btn" data-tab="textbooks">📘 宝贝专属 3D 世界库</button>
+      <button class="tab-btn" data-tab="settings">⚙️ 英语分级与大模型 API</button>
+    </div>
+
+    <!-- TAB 1: PARENT REPORTS -->
+    <section id="tab-reports" class="tab-panel">
+      <div id="reports-container">加载学习报告中...</div>
+    </section>
+
+    <!-- TAB 2: 1v1 MONTHLY CUSTOMIZATION REQUESTS -->
+    <section id="tab-monthly" class="tab-panel" style="display:none;">
+      <div class="grid-2">
+        <div class="card">
+          <h3>📅 提交本月教材与兴趣定制需求</h3>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+            每个月提交孩子学校在学的英语课本单元和近期喜欢的卡通主题，1v1 英语顾问将为您定制专属 3D 游戏世界并直接热推送到客厅电视！
+          </p>
+          <form id="monthly-req-form">
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label>定制月份</label>
+                <input class="form-control" id="r-month" value="2027-01" required />
+              </div>
+              <div class="form-group">
+                <label>孩子喜欢的 3D 场景风格</label>
+                <select class="form-control" id="r-theme">
+                  <option value="dino">🦖 恐龙探险谷 (Dino Valley)</option>
+                  <option value="space">🚀 马里奥银河太空 (Space Galaxy)</option>
+                  <option value="market">🍎 阳光集市 / 商店风</option>
+                  <option value="zoo">🐼 快乐动物园探险风</option>
+                  <option value="home">🏡 蘑菇童话小屋居家风</option>
+                  <option value="park">🌈 海拉鲁阳光草坪公园风</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>本月教材版本与单元名称</label>
+              <input class="form-control" id="r-book" placeholder="例如：人教版 PEP 二年级上 Unit 4 Toys" required />
+            </div>
+            <div class="form-group">
+              <label>本月要攻克的课本词汇（用逗号分隔）</label>
+              <input class="form-control" id="r-words" placeholder="dinosaur, rocket, star, big, fast, jump, please" required />
+            </div>
+            <div class="form-group">
+              <label>本月重点句型（每行一句）</label>
+              <textarea class="form-control" id="r-sents" rows="3" placeholder="Look at the big dinosaur!&#10;I want to fly to the star!"></textarea>
+            </div>
+            <div class="form-group">
+              <label>孩子近期最喜欢的角色/爱好（融入 NPC 和场景彩蛋）</label>
+              <input class="form-control" id="r-interests" placeholder="例如：最近迷上了霸王龙、奥特曼、红色小汽车" />
+            </div>
+            <div class="form-group">
+              <label>希望 1v1 顾问重点加强的地方（薄弱点）</label>
+              <input class="form-control" id="r-weak" placeholder="例如：单词会认但不敢说整句 / 容易漏掉复数 s" />
+            </div>
+            <button type="submit" class="btn btn-accent" style="width:100%;">📨 提交给 1v1 顾问定制本月 3D 世界</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>📬 我的定制进度与交付记录</h3>
+          <div id="my-requests-list">加载中...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TEXTBOOK WORLD BUILDER -->
+    <section id="tab-textbooks" class="tab-panel" style="display:none;">
+      <div class="grid-2">
+        <div class="card">
+          <h3>✨ 自助快速创建 3D 课本世界</h3>
+          <form id="unit-form">
+            <div class="form-group">
+              <label>课本单元标题</label>
+              <input class="form-control" id="u-title" placeholder="例如：Unit 4: At the Toy Shop" required />
+            </div>
+            <div class="form-group">
+              <label>中文副标题 / 学习主题</label>
+              <input class="form-control" id="u-subtitle" placeholder="例如：快乐玩具店 · 颜色与数量表达" />
+            </div>
+            <div class="form-group">
+              <label>3D 场景风格主题</label>
+              <select class="form-control" id="u-theme">
+                <option value="market">🍎 阳光集市 / 商店风</option>
+                <option value="zoo">🐼 快乐动物园风</option>
+                <option value="dino">🦖 恐龙探险谷风</option>
+                <option value="space">🚀 马里奥银河太空风</option>
+                <option value="home">🏡 蘑菇童话小屋风</option>
+                <option value="park">🌈 海拉鲁阳光草坪风</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>课本核心目标词汇（用英文逗号分隔）</label>
+              <input class="form-control" id="u-words" placeholder="car, doll, ball, red, blue, big, small, please" required />
+            </div>
+            <div class="form-group">
+              <label>课本重点句型（每行一句）</label>
+              <textarea class="form-control" id="u-sentences" rows="3" placeholder="I want a red car, please.&#10;Look at the big ball!"></textarea>
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label>主 NPC 英文名</label>
+                <input class="form-control" id="u-npc-name" placeholder="例如：Captain Milo" />
+              </div>
+              <div class="form-group">
+                <label>主 NPC 角色定位</label>
+                <input class="form-control" id="u-npc-role" placeholder="例如：玩具店长" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">🪄 生成并保存 3D 课本世界</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>📚 宝贝可用的 3D 世界列表</h3>
+          <div id="textbook-list">加载中...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LEVEL & LLM API SETTINGS -->
+    <section id="tab-settings" class="tab-panel" style="display:none;">
+      <div class="grid-2">
+        <div class="card">
+          <h3>🧒 孩子英语分级与语音设置</h3>
+          <div class="form-group">
+            <label>孩子昵称</label>
+            <input class="form-control" id="cfg-child-name" />
+          </div>
+          <div class="form-group">
+            <label>NPC 英语能力档位（严格约束词库、句长、语速）</label>
+            <select class="form-control" id="cfg-level">
+              <option value="L1">L1 启蒙 (3–6岁 Pre-A1) — 最多2句 / 单句≤6词 / 0.76x慢速</option>
+              <option value="L2">L2 进阶 (6–9岁 A1) — 最多3句 / 单句≤10词 / 0.88x语速</option>
+              <option value="L3">L3 流利 (9–12岁 A2) — 最多4句 / 单句≤15词 / 1.0x自然语速</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="cfg-auto-speak" /> 电视端自动朗读 NPC 英语回复（TTS）
+            </label>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="cfg-cn-hint" /> 显示儿童友好中文引导提示
+            </label>
+          </div>
+          <button id="save-profile-btn" class="btn btn-primary">💾 保存孩子与分级设置</button>
+        </div>
+
+        <div class="card">
+          <h3>🤖 大模型 API 配置（OpenAI 兼容 / 本地 Ollama）</h3>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+            支持接入 OpenAI、DeepSeek、通义千问、Gemini，或免联网接入本机 Ollama 大模型。未配置时自动使用内置分级情景引擎。
+          </p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+            <button type="button" class="btn btn-ghost btn-sm preset-btn" data-url="https://api.openai.com/v1" data-model="gpt-4o-mini">OpenAI</button>
+            <button type="button" class="btn btn-ghost btn-sm preset-btn" data-url="https://api.deepseek.com/v1" data-model="deepseek-chat">DeepSeek</button>
+            <button type="button" class="btn btn-ghost btn-sm preset-btn" data-url="https://dashscope.aliyuncs.com/compatible-mode/v1" data-model="qwen-plus">通义千问</button>
+            <button type="button" class="btn btn-ghost btn-sm preset-btn" data-url="https://generativelanguage.googleapis.com/v1beta/openai" data-model="gemini-2.0-flash">Gemini</button>
+            <button type="button" class="btn btn-ghost btn-sm preset-btn" data-url="http://localhost:11434/v1" data-model="qwen2.5:7b">💻 本地 Ollama (免联网)</button>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="cfg-llm-enabled" /> 启用真实大模型 API 对话与家长总结
+            </label>
+          </div>
+          <div class="form-group">
+            <label>API Base URL</label>
+            <input class="form-control" id="cfg-base-url" placeholder="https://api.openai.com/v1" />
+          </div>
+          <div class="form-group">
+            <label>模型名称 (Model)</label>
+            <input class="form-control" id="cfg-model" placeholder="gpt-4o-mini / deepseek-chat / qwen-plus" />
+          </div>
+          <div class="form-group">
+            <label>API Key <span id="key-status-note" style="color:var(--success);"></span></label>
+            <input class="form-control" id="cfg-api-key" type="password" placeholder="sk-...（本地 Ollama 可留空）" />
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button id="save-llm-btn" class="btn btn-primary">💾 保存 API 设置</button>
+            <button id="test-llm-btn" class="btn btn-ghost">🔌 测试连通性</button>
+          </div>
+          <div id="llm-test-msg" style="margin-top:12px;font-size:13px;font-weight:700;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/parent-app.js"></script>
+</body>
+</html>

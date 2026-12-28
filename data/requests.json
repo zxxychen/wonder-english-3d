@@ -1,0 +1,32 @@
+[
+  {
+    "id": "req-202701-leo",
+    "createdAt": "2026-12-27 20:15",
+    "childId": "child-leo",
+    "childName": "轩轩 (Leo)",
+    "parentName": "张爸爸",
+    "month": "2027-01",
+    "textbookName": "小学三年级下 Unit 1: Space & Dinosaurs",
+    "favoriteTheme": "dino",
+    "targetWords": [
+      "dinosaur",
+      "big",
+      "fast",
+      "green",
+      "tail",
+      "jump",
+      "friend",
+      "wow"
+    ],
+    "targetSentences": [
+      "Look at the green dinosaur!",
+      "It has a long tail.",
+      "It can run very fast!"
+    ],
+    "childInterests": "超级喜欢霸王龙和塞尔达风格的大草坪探险，喜欢玩猜谜小游戏",
+    "weakPoints": "经常忘记用 has/is 造完整句，希望 NPC 多引导说完整短句",
+    "status": "pending",
+    "publishedUnitId": "",
+    "advisorNotes": ""
+  }
+]

@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local runtime secrets, self-signed TLS private keys & user data
+data/certs/
+data/config.json
+data/sessions.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

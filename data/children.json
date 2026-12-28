@@ -1,0 +1,50 @@
+[
+  {
+    "id": "child-mia",
+    "childName": "乐乐 (Mia)",
+    "age": 5,
+    "parentName": "林妈妈",
+    "contact": "微信: linmama_2026",
+    "plan": "1v1 月度尊享定制版",
+    "level": "L1",
+    "textbookSeries": "人教版 PEP 启蒙 / 剑桥 Pre-Starters",
+    "interests": "草莓、小熊、马里奥跳砖块、画画",
+    "activeUnitId": "unit-fruit-market",
+    "eyeCareMinutes": 15,
+    "avatarStyle": {
+      "tunicColor": "#10b981",
+      "capColor": "#10b981"
+    },
+    "monthlyWorlds": [
+      {
+        "month": "2026-12",
+        "unitId": "unit-fruit-market",
+        "note": "12月水果超市主题定制"
+      }
+    ]
+  },
+  {
+    "id": "child-leo",
+    "childName": "轩轩 (Leo)",
+    "age": 8,
+    "parentName": "张爸爸",
+    "contact": "微信: zhangbaba_88",
+    "plan": "1v1 月度尊享定制版",
+    "level": "L2",
+    "textbookSeries": "剑桥少儿 Kid's Box 2 / 小学三年级",
+    "interests": "恐龙、大熊猫、太空火箭、塞尔达探险",
+    "activeUnitId": "unit-happy-zoo",
+    "eyeCareMinutes": 20,
+    "avatarStyle": {
+      "tunicColor": "#2563eb",
+      "capColor": "#ef4444"
+    },
+    "monthlyWorlds": [
+      {
+        "month": "2026-12",
+        "unitId": "unit-happy-zoo",
+        "note": "12月动物园探险定制"
+      }
+    ]
+  }
+]

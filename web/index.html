@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WonderEnglish 3D — 客厅沉浸式体感英语学习世界</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="landing-page">
+  <main class="landing-container">
+    <section class="hero">
+      <div class="hero-badge">✨ 塞尔达 × 马里奥童话风 · 电视 3D + 手机体感 + 分级 AI NPC</div>
+      <h1>WonderEnglish 3D</h1>
+      <p>
+        根据孩子课本内容一键生成 3D 卡通探索世界。电视大屏沉浸游玩，手机摄像头实时捕捉孩子动作映射到 3D 主角，
+        与英语能力严格分级的 AI NPC 自然开口对话，课后自动生成家长复盘报告。
+      </p>
+    </section>
+
+    <section class="portal-grid">
+      <div class="portal-card">
+        <div class="portal-icon" style="background:#e0e7ff;">📺</div>
+        <h2>1. 电视大屏 3D 世界</h2>
+        <p>
+          在连接客厅电视的电脑或电视浏览器中打开。包含 3D 卡通童话世界、马里奥问号砖块、分级 AI NPC 对话、
+          实时字幕朗读与手机扫码配对码。
+        </p>
+        <a href="/tv" class="btn btn-primary">进入电视大屏端 →</a>
+      </div>
+
+      <div class="portal-card">
+        <div class="portal-icon" style="background:#ffe4e6;">📱</div>
+        <h2>2. 手机体感采集端</h2>
+        <p>
+          手机放电视下方，通过前置摄像头本地提取骨骼/动作并低延迟映射给电视主角（画面不出手机），同时支持手机近场语音说英语。
+        </p>
+        <a href="/mobile" class="btn btn-accent">打开手机体感端 →</a>
+      </div>
+
+      <div class="portal-card">
+        <div class="portal-icon" style="background:#dcfce7;">👨‍👩‍👧</div>
+        <h2>3. 家长中心与月度需求</h2>
+        <p>
+          查看宝贝每次聊天的复盘报告与 1v1 顾问点评、提交下个月学校教材与兴趣定制需求、管理英语等级与大模型 API。
+        </p>
+        <a href="/parent" class="btn btn-success">进入家长中心 →</a>
+      </div>
+
+      <div class="portal-card">
+        <div class="portal-icon" style="background:#fef3c7;">🛠️</div>
+        <h2>4. 1v1 顾问定制工作台 (B端)</h2>
+        <p>
+          面向产品运营与英语顾问：管理所有种子家庭档案、用 AI 15 秒生成专属月度 3D 场景包并热推送到电视、撰写 1v1 顾问点评。
+        </p>
+        <a href="/studio" class="btn btn-primary" style="background:linear-gradient(135deg,#f59e0b,#d97706);">进入顾问工作台 →</a>
+      </div>
+    </section>
+
+    <section class="lan-banner">
+      <div>
+        <h3 style="font-size:17px;font-weight:900;margin-bottom:6px;">📡 客厅局域网双端联动地址</h3>
+        <p style="font-size:14px;color:var(--text-muted);line-height:1.6;">
+          手机扫码必须通过局域网 HTTPS 才能开启摄像头与麦克风。确保手机和电脑在同一 Wi-Fi：
+        </p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+        <div>手机端安全地址：<span id="lan-mobile-url" class="lan-code">加载中...</span></div>
+        <div>电视端安全地址：<span id="lan-tv-url" class="lan-code">加载中...</span></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    fetch("/api/info")
+      .then((r) => r.json())
+      .then((info) => {
+        document.getElementById("lan-mobile-url").textContent = `${info.httpsLanUrl}/mobile`;
+        document.getElementById("lan-tv-url").textContent = `${info.httpsLanUrl}/tv`;
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>1v1 顾问场景定制工作台 (Studio & CRM) — WonderEnglish 3D</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="parent-page">
+  <nav class="parent-nav">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <a href="/" class="btn btn-ghost btn-sm">🏠 首页</a>
+      <strong style="font-size:18px;">🛠️ WonderEnglish 1v1 顾问定制工作台 (Studio & CRM)</strong>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <a href="/parent" class="btn btn-ghost btn-sm">👨‍👩‍👧 家长端视角</a>
+      <a href="/tv" class="btn btn-primary btn-sm">📺 电视端预览</a>
+    </div>
+  </nav>
+
+  <main class="parent-main">
+    <!-- Top Operational KPIs -->
+    <div class="stat-row" id="studio-kpis">
+      <div class="stat-box"><div class="num" id="kpi-families">0</div><div class="lbl">在读种子家庭</div></div>
+      <div class="stat-box"><div class="num" id="kpi-pending" style="color:#d97706;">0</div><div class="lbl">待定制月度需求</div></div>
+      <div class="stat-box"><div class="num" id="kpi-published" style="color:#16a34a;">0</div><div class="lbl">已推送专属场景</div></div>
+      <div class="stat-box"><div class="num" id="kpi-sessions">0</div><div class="lbl">累计学习复盘</div></div>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="requests">📋 1v1 月度需求池 & 场景工坊</button>
+      <button class="tab-btn" data-tab="families">👨‍👩‍👧 家庭与孩子档案 CRM</button>
+      <button class="tab-btn" data-tab="coaching">💬 学情复盘与 1v1 顾问点评</button>
+    </div>
+
+    <!-- TAB 1: MONTHLY REQUESTS + AI SCENE BUILDER -->
+    <section id="tab-requests" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h3>📥 家长月度教材定制需求池</h3>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+            点击「AI 生成 3D 场景包草稿」后，顾问只需 10 分钟审核微调即可一键热推送到对应孩子的电视大屏（无需发版审核）。
+          </p>
+          <div id="requests-list">加载中...</div>
+        </div>
+
+        <div class="card">
+          <h3>🪄 可视化场景包编辑器（OTA 热发布）</h3>
+          <div id="editor-empty" style="color:var(--text-muted);font-size:14px;padding:18px 0;">
+            请先在左侧点击某条家长需求的 <strong>「🪄 AI 生成场景草稿」</strong> 按钮，加载到此处精修并发布。
+          </div>
+          <form id="publish-form" style="display:none;">
+            <input type="hidden" id="pub-req-id" />
+            <div class="pill amber" id="pub-target-child" style="margin-bottom:12px;">目标学员</div>
+            <div class="form-group">
+              <label>月度专属场景标题</label>
+              <input class="form-control" id="pub-title" required />
+            </div>
+            <div class="form-group">
+              <label>副标题 / 定制说明</label>
+              <input class="form-control" id="pub-subtitle" />
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label>3D 积木世界主题</label>
+                <select class="form-control" id="pub-theme">
+                  <option value="dino">🦖 恐龙探险谷 (Dino Valley)</option>
+                  <option value="space">🚀 马里奥银河太空 (Space Galaxy)</option>
+                  <option value="market">🍎 阳光水果集市 (Fruit Market)</option>
+                  <option value="zoo">🐼 快乐动物园 (Happy Zoo)</option>
+                  <option value="home">🏡 蘑菇童话小屋 (Cozy Home)</option>
+                  <option value="park">🌈 海拉鲁阳光草坪 (Sunny Park)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>主 NPC 英文名</label>
+                <input class="form-control" id="pub-npc-name" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>主 NPC 外部精致 .glb 模型地址（选填，留空则使用内置任天堂卡通精修模型）</label>
+              <input class="form-control" id="pub-npc-glb" placeholder="例如：/models/dino_guide.glb 或 CDN URL" />
+            </div>
+            <div class="form-group">
+              <label>本月课本目标词（逗号分隔，自动生成马里奥问号砖块与力量星）</label>
+              <input class="form-control" id="pub-words" required />
+            </div>
+            <div class="form-group">
+              <label>本月课本重点句型（每行一句）</label>
+              <textarea class="form-control" id="pub-sentences" rows="3"></textarea>
+            </div>
+            <div class="form-group">
+              <label>1v1 顾问交付留言（发布后同步展示给家长）</label>
+              <textarea class="form-control" id="pub-advisor-notes" rows="2" placeholder="例如：已按轩轩最爱的恐龙主题做好 1 月新世界，重点强化 has/is 句型引导！"></textarea>
+            </div>
+            <button type="submit" class="btn btn-success" style="width:100%;">🚀 一键发布并热推送至该孩子电视端</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SEED FAMILIES CRM -->
+    <section id="tab-families" class="tab-panel" style="display:none;">
+      <div class="grid-2">
+        <div class="card">
+          <h3>➕ 签约新增种子家庭 / 学员档案</h3>
+          <form id="child-form">
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label>孩子昵称 / 英文名</label>
+                <input class="form-control" id="c-name" placeholder="例如：朵朵 (Chloe)" required />
+              </div>
+              <div class="form-group">
+                <label>年龄</label>
+                <input class="form-control" id="c-age" type="number" min="3" max="14" value="6" />
+              </div>
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label>家长称呼</label>
+                <input class="form-control" id="c-parent" placeholder="例如：王妈妈" />
+              </div>
+              <div class="form-group">
+                <label>微信 / 联系方式</label>
+                <input class="form-control" id="c-contact" placeholder="微信 ID" />
+              </div>
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group">
+                <label>英语分级档位</label>
+                <select class="form-control" id="c-level">
+                  <option value="L1">L1 启蒙 (3–6岁)</option>
+                  <option value="L2">L2 进阶 (6–9岁)</option>
+                  <option value="L3">L3 流利 (9–12岁)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>护眼单次时长（分钟）</label>
+                <input class="form-control" id="c-eyecare" type="number" min="5" max="45" value="15" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>当前在学教材体系</label>
+              <input class="form-control" id="c-textbook" placeholder="例如：人教版 PEP 二年级 / 牛津树 L3" />
+            </div>
+            <div class="form-group">
+              <label>孩子兴趣偏好（用于 3D 场景个性化定制）</label>
+              <input class="form-control" id="c-interests" placeholder="例如：恐龙、太空火箭、小猫咪、画画" />
+            </div>
+            <div class="form-group">
+              <label>3D 冒险主角服装主色</label>
+              <input class="form-control" id="c-color" type="color" value="#10b981" style="height:42px;padding:4px;" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">💾 创建学员档案并生成专属入口</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>👨‍👩‍👧 已入驻种子家庭列表</h3>
+          <div id="families-list">加载中...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 1v1 COACHING FEEDBACK -->
+    <section id="tab-coaching" class="tab-panel" style="display:none;">
+      <div class="card">
+        <h3>💬 各家庭近期学习报告 · 撰写 1v1 顾问专属点评</h3>
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+          保存顾问点评后，家长在手机端打开自己的学习复盘报告时，会在顶部醒目位置看到您的 1v1 指导建议。
+        </p>
+        <div id="coaching-list">加载中...</div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/studio-app.js"></script>
+</body>
+</html>

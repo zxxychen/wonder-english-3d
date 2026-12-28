@@ -1,0 +1,290 @@
+[
+  {
+    "id": "unit-fruit-market",
+    "title": "Unit 1: At the Fruit Market",
+    "subtitle": "快乐水果超市 · 购物与礼貌用语",
+    "grade": "小学低年级 / 启蒙通用",
+    "month": "2026-12",
+    "ownerChildId": "",
+    "theme": "market",
+    "skyColor": "#64C8FF",
+    "groundColor": "#5FD36B",
+    "heroGlbUrl": "",
+    "propGlbs": [],
+    "targetWords": [
+      "apple",
+      "banana",
+      "orange",
+      "strawberry",
+      "two",
+      "please",
+      "thank you",
+      "yummy"
+    ],
+    "targetSentences": [
+      "Hello! I want an apple, please.",
+      "I like bananas.",
+      "Two oranges, please.",
+      "Thank you!"
+    ],
+    "missions": [
+      "挥手或走近店长 Coco，用英语打招呼 (Hello / Hi)",
+      "用课本里的水果词点单 (apple / banana / orange / strawberry)",
+      "对小伙伴说出礼貌用语 (please / thank you)"
+    ],
+    "npcs": [
+      {
+        "id": "npc-coco",
+        "name": "Chef Coco",
+        "cnRole": "水果摊熊熊店长",
+        "species": "bear",
+        "glbUrl": "",
+        "shirtColor": "#FF6B6B",
+        "accentColor": "#FFE66D",
+        "position": [
+          -4.4,
+          0,
+          -4.6
+        ],
+        "greeting": {
+          "L1": "Hi, I am Coco! Apple or banana?",
+          "L2": "Hello friend! Welcome to my fruit market. What fruit do you want?",
+          "L3": "Hello there! Welcome to Sunny Fruit Market. Which fresh fruit would you like to buy today?"
+        },
+        "persona": "You are Chef Coco, a warm, cheerful bear running a colorful fruit market stall. Encourage the child to name fruits, count them, and say please and thank you."
+      },
+      {
+        "id": "npc-momo",
+        "name": "Momo Bunny",
+        "cnRole": "爱示范跟读的小兔伙伴",
+        "species": "bunny",
+        "glbUrl": "",
+        "shirtColor": "#FF9F1C",
+        "accentColor": "#FFFFFF",
+        "position": [
+          -1.8,
+          0,
+          -4.2
+        ],
+        "greeting": {
+          "L1": "Hi, I am Momo! Do you like apples?",
+          "L2": "Hello! I am Momo. My favorite fruit is banana. What fruit do you like?",
+          "L3": "Hi! I am Momo the bunny! I love sweet strawberries and yellow bananas. What is your favorite fruit and why?"
+        },
+        "persona": "You are Momo, a playful little bunny shopping at the market and showing the child how to talk politely to Chef Coco."
+      },
+      {
+        "id": "npc-pip-baker",
+        "name": "Baker Pip",
+        "cnRole": "喷泉广场面包师机器人",
+        "species": "robot",
+        "glbUrl": "",
+        "shirtColor": "#3A86FF",
+        "accentColor": "#FFE66D",
+        "position": [
+          9.5,
+          0,
+          -6.8
+        ],
+        "greeting": {
+          "L1": "Beep! Yummy cake! Sweet or yummy?",
+          "L2": "Beep boop! Welcome to the plaza bakery! Do you want fruit cake?",
+          "L3": "Beep boop, adventurer! I bake fresh strawberry pies by the fountain. What sweet treat should we bake together?"
+        },
+        "persona": "You are Baker Pip, a cheerful retro robot running the sunny fountain plaza bakery across the river."
+      }
+    ]
+  },
+  {
+    "id": "unit-happy-zoo",
+    "title": "Unit 2: Happy Zoo Adventure",
+    "subtitle": "快乐动物园 · 动物与形容词描述",
+    "grade": "小学 1–4 年级",
+    "month": "2026-12",
+    "ownerChildId": "",
+    "theme": "zoo",
+    "skyColor": "#7DD3FC",
+    "groundColor": "#63D471",
+    "heroGlbUrl": "",
+    "propGlbs": [],
+    "targetWords": [
+      "panda",
+      "lion",
+      "elephant",
+      "monkey",
+      "big",
+      "cute",
+      "jump",
+      "hello"
+    ],
+    "targetSentences": [
+      "Look at the panda!",
+      "The elephant is big.",
+      "The monkey can jump.",
+      "It is very cute!"
+    ],
+    "missions": [
+      "向动物园向导 Leo 挥手问好",
+      "说出至少 2 种你看到的动物 (panda / elephant / monkey / lion)",
+      "用形容词或动作词夸夸动物 (big / cute / jump)"
+    ],
+    "npcs": [
+      {
+        "id": "npc-leo",
+        "name": "Ranger Leo",
+        "cnRole": "动物园探险向导",
+        "species": "fox",
+        "glbUrl": "",
+        "shirtColor": "#2EC4B6",
+        "accentColor": "#FFBF69",
+        "position": [
+          -4.2,
+          0,
+          -4.5
+        ],
+        "greeting": {
+          "L1": "Hello, welcome! Panda or monkey?",
+          "L2": "Hi explorer! Look around our happy zoo. Which animal do you see?",
+          "L3": "Welcome to Happy Zoo! I am Ranger Leo. Tell me which animal you want to visit first and what it looks like."
+        },
+        "persona": "You are Ranger Leo, an enthusiastic zoo guide who helps kids spot pandas, elephants, lions, and monkeys and describe them using simple adjectives."
+      },
+      {
+        "id": "npc-poko",
+        "name": "Poko Panda",
+        "cnRole": "爱打滚的示范大熊猫",
+        "species": "panda",
+        "glbUrl": "",
+        "shirtColor": "#3A86FF",
+        "accentColor": "#222222",
+        "position": [
+          -1.7,
+          0,
+          -4.1
+        ],
+        "greeting": {
+          "L1": "Hi, I am Poko! Can you jump?",
+          "L2": "Hello friend! I am a cute panda. Can you jump like a monkey?",
+          "L3": "Hey friend! I am Poko the panda. I love bamboo and playing with kids. What animal can jump really high?"
+        },
+        "persona": "You are Poko, a friendly panda mascot at the zoo who demonstrates animal English with Ranger Leo."
+      },
+      {
+        "id": "npc-mimi-zoo",
+        "name": "Mimi Explorer",
+        "cnRole": "观景桥摄影小猫",
+        "species": "cat",
+        "glbUrl": "",
+        "shirtColor": "#F72585",
+        "accentColor": "#FDE047",
+        "position": [
+          9.2,
+          0,
+          -6.4
+        ],
+        "greeting": {
+          "L1": "Meow! Big elephant! Cute panda!",
+          "L2": "Meow! I take photos by the river bridge! Which animal is big?",
+          "L3": "Meow, explorer! I am photographing the elephants and giraffes near the bridge. Which animal should I snap next?"
+        },
+        "persona": "You are Mimi, a curious wildlife photographer cat exploring the zoo bridge."
+      }
+    ]
+  },
+  {
+    "id": "unit-cozy-home",
+    "title": "Unit 3: My Cozy Home",
+    "subtitle": "温馨小家 · 居家物品与日常活动",
+    "grade": "小学 2–5 年级",
+    "month": "2026-12",
+    "ownerChildId": "",
+    "theme": "home",
+    "skyColor": "#FDBA74",
+    "groundColor": "#86EFAC",
+    "heroGlbUrl": "",
+    "propGlbs": [],
+    "targetWords": [
+      "book",
+      "bed",
+      "chair",
+      "lamp",
+      "read",
+      "sleep",
+      "happy",
+      "family"
+    ],
+    "targetSentences": [
+      "This is my room.",
+      "I read a book.",
+      "Good morning!",
+      "I am happy today."
+    ],
+    "missions": [
+      "和智能小管家 Pip 打招呼并分享今天的心情",
+      "说出房间里的物品 (book / bed / chair / lamp)",
+      "说说你在家喜欢做什么 (read / sleep / play)"
+    ],
+    "npcs": [
+      {
+        "id": "npc-pip",
+        "name": "Robo Pip",
+        "cnRole": "智能居家小管家",
+        "species": "robot",
+        "glbUrl": "",
+        "shirtColor": "#6C63FF",
+        "accentColor": "#4CC9F0",
+        "position": [
+          -4.0,
+          0,
+          -4.4
+        ],
+        "greeting": {
+          "L1": "Hi, I am Pip! Are you happy?",
+          "L2": "Good morning! Welcome home. Do you want to read a book?",
+          "L3": "Hello! I am Robo Pip, your home helper. Tell me about your favorite thing in your room today!"
+        },
+        "persona": "You are Robo Pip, a gentle and cheerful home assistant robot who talks with the child about room items, reading books, and family moments."
+      },
+      {
+        "id": "npc-mimi",
+        "name": "Mimi Cat",
+        "cnRole": "爱听故事的示范小猫",
+        "species": "cat",
+        "glbUrl": "",
+        "shirtColor": "#F72585",
+        "accentColor": "#FFD166",
+        "position": [
+          -1.5,
+          0,
+          -4.0
+        ],
+        "greeting": {
+          "L1": "Meow, a book! Read with me?",
+          "L2": "Meow! I sit on the chair. What do you do at home?",
+          "L3": "Meow, welcome back! I love sleeping near the warm lamp and listening to stories. What book do you like to read with your family?"
+        },
+        "persona": "You are Mimi, a cozy storytelling cat who loves books, soft beds, and warm lamps."
+      },
+      {
+        "id": "npc-coco-garden",
+        "name": "Gardener Coco",
+        "cnRole": "花园篝火旁熊熊邻居",
+        "species": "bear",
+        "glbUrl": "",
+        "shirtColor": "#10B981",
+        "accentColor": "#FEF08A",
+        "position": [
+          9.0,
+          0,
+          -6.2
+        ],
+        "greeting": {
+          "L1": "Hi neighbor! Happy day!",
+          "L2": "Hello! I grow flowers in our garden! Are you happy today?",
+          "L3": "Good day, neighbor! I am resting by the cozy garden campfire after watering the flowers. What do you like to do with your family?"
+        },
+        "persona": "You are Gardener Coco, a friendly neighbor bear relaxing by the garden campfire."
+      }
+    ]
+  }
+]

@@ -1,0 +1,1039 @@
+/**
+ * TV Big-Screen Main Controller
+ * - Open-world 64m 3D Nintendo Adventure + Zelda Mini-Map Radar + Procedural Sound FX
+ * - "Listen First & Shadow" 2-NPC Peer Demonstration Theater before the child speaks!
+ * - Multi-family child profile loader, eye-care timer, phone WebSocket pose/voice pairing
+ */
+
+import { WonderWorld3D } from "./tv-world.js";
+import { renderQrSvg } from "./qrcode-min.js";
+import { sfx } from "./sound-fx.js";
+
+const state = {
+  info: null,
+  config: null,
+  children: [],
+  currentChild: null,
+  units: [],
+  currentUnit: null,
+  currentNpc: null,
+  level: "L1",
+  roomCode: String(Math.floor(1000 + Math.random() * 9000)),
+  ws: null,
+  mobileConnected: false,
+  transcript: [],
+  masteredWords: new Set(),
+  collectedStars: 0,
+  missionsDone: [false, false, false],
+  sessionStartMs: Date.now(),
+  eyeCareRemainSec: 900,
+  eyeCareInterval: null,
+  busy: false,
+  localCamActive: false,
+  localStream: null,
+  recognition: null,
+  listening: false,
+  // Peer Demo & Shadowing state
+  demoPlaying: false,
+  demoRoundIdx: 0,
+  demoRunToken: 0,
+  shadowMode: false,
+  shadowData: null,
+};
+
+const els = {
+  canvasWrap: document.getElementById("tv-canvas-wrap"),
+  childSelect: document.getElementById("child-select"),
+  hudChildBadge: document.getElementById("hud-child-badge"),
+  openDrawerBtn: document.getElementById("open-drawer-btn"),
+  closeDrawerBtn: document.getElementById("close-drawer-btn"),
+  drawerBackdrop: document.getElementById("menu-drawer-backdrop"),
+  toggleTypeBtn: document.getElementById("toggle-type-btn"),
+  typeInputWrap: document.getElementById("type-input-wrap"),
+  unitSelect: document.getElementById("unit-select"),
+  levelBtns: document.querySelectorAll(".level-tab"),
+  starCount: document.getElementById("star-count"),
+  eyeCareTimer: document.getElementById("eyecare-timer"),
+  eyeCareModal: document.getElementById("eyecare-modal"),
+  eyeCareFinishBtn: document.getElementById("eyecare-finish-btn"),
+  eyeCareExtendBtn: document.getElementById("eyecare-extend-btn"),
+  demoPlayBtn: document.getElementById("demo-play-btn"),
+  timeCycleBtn: document.getElementById("time-cycle-btn"),
+  camZoomBtn: document.getElementById("cam-zoom-btn"),
+  sfxToggleBtn: document.getElementById("sfx-toggle-btn"),
+  zoneBanner: document.getElementById("zone-banner"),
+  minimapCanvas: document.getElementById("minimap-canvas"),
+  shadowBanner: document.getElementById("shadow-banner"),
+  shadowTitle: document.getElementById("shadow-title"),
+  shadowWordsRow: document.getElementById("shadow-words-row"),
+  shadowFeedback: document.getElementById("shadow-feedback"),
+  shadowSlowBtn: document.getElementById("shadow-slow-btn"),
+  shadowReplayBtn: document.getElementById("shadow-replay-btn"),
+  shadowSkipBtn: document.getElementById("shadow-skip-btn"),
+  phoneDot: document.getElementById("phone-dot"),
+  phoneStatusText: document.getElementById("phone-status-text"),
+  wordChips: document.getElementById("word-chips"),
+  missionList: document.getElementById("mission-list"),
+  npcName: document.getElementById("npc-name"),
+  npcRole: document.getElementById("npc-role"),
+  npcAvatar: document.getElementById("npc-avatar"),
+  storyBadge: document.getElementById("story-badge"),
+  auditBadge: document.getElementById("audit-badge"),
+  npcReplyEn: document.getElementById("npc-reply-en"),
+  npcHintCn: document.getElementById("npc-hint-cn"),
+  choiceRow: document.getElementById("choice-row"),
+  chatInput: document.getElementById("chat-input"),
+  sendBtn: document.getElementById("send-btn"),
+  micBtn: document.getElementById("mic-btn"),
+  speakAgainBtn: document.getElementById("speak-again-btn"),
+  praiseToast: document.getElementById("praise-toast"),
+  qrModal: document.getElementById("qr-modal"),
+  qrContainer: document.getElementById("qr-container"),
+  roomCodeDisplay: document.getElementById("room-code-display"),
+  mobileLanLink: document.getElementById("mobile-lan-link"),
+  mobileLocalLink: document.getElementById("mobile-local-link"),
+  openQrBtn: document.getElementById("open-qr-btn"),
+  closeQrBtn: document.getElementById("close-qr-btn"),
+  localCamBtn: document.getElementById("local-cam-btn"),
+  webcamPip: document.getElementById("webcam-pip"),
+  webcamVideo: document.getElementById("webcam-video"),
+  webcamStatus: document.getElementById("webcam-status"),
+  finishBtn: document.getElementById("finish-btn"),
+  reportModal: document.getElementById("report-modal"),
+  reportBody: document.getElementById("report-body"),
+  closeReportBtn: document.getElementById("close-report-btn"),
+};
+
+let world = null;
+let lastSpokenText = "";
+let lastTtsRate = 0.8;
+
+function showPraise(text) {
+  els.praiseToast.textContent = "✨ " + text;
+  els.praiseToast.classList.add("show");
+  clearTimeout(showPraise._t);
+  showPraise._t = setTimeout(() => els.praiseToast.classList.remove("show"), 2800);
+}
+
+function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null) {
+  return new Promise((resolve) => {
+    if (speakingNpcId && world) world.setNpcTalking(speakingNpcId, true);
+    const stopLipSync = () => {
+      if (speakingNpcId && world) world.setNpcTalking(speakingNpcId, false);
+    };
+    if (!text || !("speechSynthesis" in window)) {
+      setTimeout(() => { stopLipSync(); resolve(); }, 1400);
+      return;
+    }
+    lastSpokenText = text;
+    lastTtsRate = rate;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "en-US";
+    utter.rate = rate;
+    utter.pitch = pitch;
+    const voices = window.speechSynthesis.getVoices();
+    const preferred =
+      voices.find((v) => /en-US/i.test(v.lang) && /Samantha|Aria|Jenny|Google US English/i.test(v.name)) ||
+      voices.find((v) => /en/i.test(v.lang));
+    if (preferred) utter.voice = preferred;
+    let settled = false;
+    const done = () => {
+      if (!settled) {
+        settled = true;
+        stopLipSync();
+        resolve();
+      }
+    };
+    utter.onend = () => setTimeout(done, 420);
+    utter.onerror = done;
+    setTimeout(done, Math.max(2200, text.length * 115));
+    window.speechSynthesis.speak(utter);
+  });
+}
+
+function speakEnglish(text, rate = 0.82, pitch = 1.08, speakingNpcId = null) {
+  speakEnglishAsync(text, rate, pitch, speakingNpcId);
+}
+
+function nowHHMM() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function renderHud() {
+  const unit = state.currentUnit;
+  if (!unit) return;
+  els.starCount.textContent = `⭐ ${state.collectedStars}`;
+
+  els.wordChips.innerHTML = "";
+  for (const w of unit.targetWords || []) {
+    const btn = document.createElement("button");
+    btn.className = "word-chip" + (state.masteredWords.has(w.toLowerCase()) ? " mastered" : "");
+    btn.textContent = (state.masteredWords.has(w.toLowerCase()) ? "⭐ " : "") + w;
+    btn.title = "点击朗读这个课本单词";
+    btn.onclick = () => speakEnglish(w, 0.74, 1.1);
+    els.wordChips.appendChild(btn);
+  }
+
+  els.missionList.innerHTML = "";
+  (unit.missions || []).forEach((m, i) => {
+    const li = document.createElement("li");
+    if (state.missionsDone[i]) li.classList.add("done");
+    li.innerHTML = `<span>${state.missionsDone[i] ? "✅" : "⭕"}</span><span>${m}</span>`;
+    els.missionList.appendChild(li);
+  });
+}
+
+/* ==================== PEER 2-NPC DEMONSTRATION & SHADOWING THEATER ==================== */
+function exitShadowMode() {
+  state.demoRunToken += 1;
+  state.demoPlaying = false;
+  state.shadowMode = false;
+  state.shadowData = null;
+  els.shadowBanner.classList.remove("active", "demo-playing");
+  world?.endDemoFocus();
+  syncStateToMobile(els.npcReplyEn.textContent);
+}
+
+function renderShadowWordChips(words, results = null) {
+  els.shadowWordsRow.innerHTML = "";
+  const list = results || words.map((w) => ({ word: w, matched: null }));
+  for (const item of list) {
+    const span = document.createElement("button");
+    span.className = "shadow-word" + (item.matched === true ? " hit" : item.matched === false ? " miss" : "");
+    span.textContent = (item.matched === true ? "✓ " : "") + item.word;
+    span.title = "点击单独听这个词的读音";
+    span.onclick = () => speakEnglish(item.word, 0.72, 1.1);
+    els.shadowWordsRow.appendChild(span);
+  }
+}
+
+async function startPeerDemoTheater(advanceRound = false) {
+  if (!state.currentUnit) return;
+  if (advanceRound) state.demoRoundIdx += 1;
+  const myToken = ++state.demoRunToken;
+  state.demoPlaying = true;
+  state.shadowMode = false;
+
+  sfx.playDemoChime();
+  els.shadowBanner.classList.add("active", "demo-playing");
+  els.shadowTitle.textContent = "🎬 示范剧场加载中 · 先看两个小伙伴怎么用英语对话...";
+  els.shadowWordsRow.innerHTML = "";
+  els.shadowFeedback.textContent = "请仔细听两个 NPC 角色的发音与句型，听完后轮到宝贝学着说！";
+
+  try {
+    const demo = await fetch("/api/npc/demo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        childId: state.currentChild?.id || "",
+        unitId: state.currentUnit.id,
+        level: state.level,
+        roundIdx: state.demoRoundIdx,
+      }),
+    }).then((r) => r.json());
+
+    if (myToken !== state.demoRunToken) return;
+    state.shadowData = demo;
+    world.startDemoFocus(demo.leadNpcId, demo.peerNpcId);
+
+    const lines = demo.lines || [];
+    for (let i = 0; i < lines.length; i++) {
+      if (myToken !== state.demoRunToken) return;
+      const ln = lines[i];
+      const isPeer = ln.role === "peer";
+      els.shadowTitle.textContent = `🎬 先听小伙伴怎么说 (${i + 1}/${lines.length}) · ${ln.speaker}${isPeer ? "（模仿示范）" : ""}`;
+      els.npcReplyEn.textContent = `${ln.speaker}: "${ln.text}"`;
+      els.npcHintCn.textContent = ln.cn || "";
+
+      world.showNpcSpeechBubble(ln.npcId, ln.speaker, ln.text, isPeer);
+      world.setNpcEmotion(ln.npcId, ln.emotion || "happy");
+      if (isPeer) {
+        renderShadowWordChips(demo.shadowWords || []);
+      }
+
+      syncStateToMobile(`🎬 ${ln.speaker}: ${ln.text}`, [], demo.shadowTarget);
+      if (state.config?.voice?.autoSpeak !== false) {
+        await speakEnglishAsync(ln.text, ln.rate || demo.normalRate || 0.82, ln.pitch || 1.05, ln.npcId);
+      } else {
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+
+    if (myToken !== state.demoRunToken) return;
+
+    // Transition smoothly into "Now Your Turn! 轮到你学着说啦！"
+    state.demoPlaying = false;
+    state.shadowMode = true;
+    world.endDemoFocus();
+    sfx.playStarFanfare();
+
+    els.shadowBanner.classList.remove("demo-playing");
+    els.shadowTitle.textContent = `🎤 轮到你学着 ${demo.peerName} 说啦！（点击麦克风跟读）`;
+    renderShadowWordChips(demo.shadowWords || []);
+    els.shadowFeedback.textContent = `💡 ${demo.shadowCn}`;
+    els.npcReplyEn.textContent = `Try saying: "${demo.shadowTarget}"`;
+    els.npcHintCn.textContent = "点击下方「🎤 开口说英语」或手机麦克风跟着说一遍，说完立刻进入自由对话！";
+    renderChoices([demo.shadowTarget, "Hello!"]);
+    syncStateToMobile(`🎤 轮到宝贝学着说：${demo.shadowTarget}`, [demo.shadowTarget], demo.shadowTarget);
+
+    if (state.config?.voice?.autoSpeak !== false) {
+      speakEnglish(`Now you try! ${demo.shadowTarget}`, demo.slowRate || 0.72, 1.12);
+    }
+  } catch (err) {
+    exitShadowMode();
+  }
+}
+
+/* ==================== LIVE ZELDA MINI-MAP RADAR ==================== */
+function renderMiniMapLoop() {
+  requestAnimationFrame(renderMiniMapLoop);
+  if (!world || !els.minimapCanvas) return;
+  const ctx = els.minimapCanvas.getContext("2d");
+  const w = els.minimapCanvas.width;
+  const h = els.minimapCanvas.height;
+  const radar = world.getRadarState();
+  const toMap = (val) => ((val + radar.bounds) / (radar.bounds * 2)) * (w - 16) + 8;
+
+  ctx.clearRect(0, 0, w, h);
+  // Island grass circle
+  const isSpace = state.currentUnit?.theme === "space";
+  ctx.fillStyle = isSpace ? "#1e1b4b" : "#34d399";
+  ctx.beginPath();
+  ctx.arc(w / 2, h / 2, w / 2 - 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = isSpace ? "#818cf8" : "#059669";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Curved S-River & Bridges on Mini-Map
+  if (!isSpace && radar.riverPts?.length) {
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 9;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    radar.riverPts.forEach((pt, idx) => {
+      if (idx === 0) ctx.moveTo(toMap(pt.x), toMap(pt.z));
+      else ctx.lineTo(toMap(pt.x), toMap(pt.z));
+    });
+    ctx.stroke();
+    ctx.fillStyle = "#d97706";
+    for (const br of radar.bridges || []) {
+      ctx.fillRect(toMap(br.x) - 7, toMap(br.z) - 4, 14, 8);
+    }
+  }
+
+  // Uncollected ? blocks & stars
+  ctx.fillStyle = "#facc15";
+  for (const b of [...radar.blocks, ...radar.stars]) {
+    ctx.beginPath();
+    ctx.arc(toMap(b.x), toMap(b.z), 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // NPCs
+  for (const n of radar.npcs) {
+    ctx.fillStyle = n.active ? "#fde047" : "#3b82f6";
+    ctx.beginPath();
+    ctx.arc(toMap(n.x), toMap(n.z), 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Player directional arrow
+  const px = toMap(radar.player.x);
+  const pz = toMap(radar.player.z);
+  ctx.save();
+  ctx.translate(px, pz);
+  ctx.rotate(-radar.player.facing + Math.PI);
+  ctx.fillStyle = "#16a34a";
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -7);
+  ctx.lineTo(5, 6);
+  ctx.lineTo(0, 3);
+  ctx.lineTo(-5, 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function selectNpc(npc, autoGreet = false) {
+  if (!npc) return;
+  const changed = !state.currentNpc || state.currentNpc.id !== npc.id;
+  state.currentNpc = npc;
+  els.npcName.textContent = npc.name;
+  els.npcRole.textContent = npc.cnRole || "英语小伙伴";
+  els.npcAvatar.style.background = npc.shirtColor || "#4f6ef7";
+  const emojiMap = { bear: "🐻", bunny: "🐰", fox: "🦊", panda: "🐼", robot: "🤖", cat: "🐱" };
+  els.npcAvatar.textContent = emojiMap[npc.species] || "🌟";
+
+  if (autoGreet && changed && !state.demoPlaying && !state.shadowMode) {
+    const greet = (npc.greeting && npc.greeting[state.level]) || `Hi! I am ${npc.name}!`;
+    els.npcReplyEn.textContent = greet;
+    els.npcHintCn.textContent = `靠近 ${npc.name} 了！可点「🎬 听小伙伴示范」先学着说，或直接用英语回答~`;
+    const words = state.currentUnit?.targetWords || ["hello"];
+    renderChoices(["Hello!", `I like ${words[0]}!`, "Let's play a game!"]);
+    if (state.config?.voice?.autoSpeak !== false) {
+      const rates = { L1: 0.76, L2: 0.88, L3: 1.0 };
+      speakEnglish(greet, rates[state.level] || 0.82);
+    }
+    syncStateToMobile(greet);
+  }
+}
+
+function renderChoices(choices = []) {
+  els.choiceRow.innerHTML = "";
+  for (const c of choices) {
+    const btn = document.createElement("button");
+    btn.className = "choice-btn";
+    btn.textContent = `💬 ${c}`;
+    btn.onclick = () => sendChildTurn(c, "");
+    els.choiceRow.appendChild(btn);
+  }
+}
+
+async function sendChildTurn(text = "", gesture = "") {
+  if (state.busy || !state.currentUnit || !state.currentNpc) return;
+  const cleanText = (text || "").trim();
+  if (!cleanText && !gesture) return;
+
+  // If child is currently in "Shadowing / Imitation" phase, grade their imitation word-by-word first!
+  if (state.shadowMode && state.shadowData && cleanText) {
+    try {
+      const ev = await fetch("/api/npc/shadow-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          spokenText: cleanText,
+          targetSentence: state.shadowData.shadowTarget,
+        }),
+      }).then((r) => r.json());
+
+      renderShadowWordChips([], ev.wordResults || []);
+      els.shadowFeedback.textContent = `${"⭐".repeat(ev.stars || 1)} 模仿得分 ${ev.score}% · ${ev.praise} ${ev.tip}`;
+      sfx.playShadowSuccess(ev.stars || 2);
+      showPraise(`${ev.praise} (${ev.score}%)`);
+      if (ev.passed) {
+        state.collectedStars += ev.stars || 1;
+        state.missionsDone[0] = true;
+        world.triggerCelebrate();
+        // Smoothly close shadow banner after showing word-by-word green praise for 3.5s
+        setTimeout(() => {
+          if (state.shadowMode) {
+            state.shadowMode = false;
+            els.shadowBanner.classList.remove("active");
+          }
+        }, 3600);
+      }
+    } catch {}
+  }
+
+  state.busy = true;
+  els.sendBtn.disabled = true;
+
+  if (cleanText) {
+    state.transcript.push({
+      role: "child",
+      speaker: state.currentChild?.childName || state.config?.childName || "孩子",
+      text: cleanText,
+      time: nowHHMM(),
+    });
+    if (/hello|hi|morning|hey/i.test(cleanText)) state.missionsDone[0] = true;
+    if (/please|thank/i.test(cleanText)) state.missionsDone[2] = true;
+  }
+  if (gesture === "wave") state.missionsDone[0] = true;
+
+  els.npcHintCn.textContent = `${state.currentNpc.name} 正在思考回复...`;
+
+  try {
+    const res = await fetch("/api/npc/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        childId: state.currentChild?.id || "",
+        unitId: state.currentUnit.id,
+        npcId: state.currentNpc.id,
+        level: state.level,
+        text: cleanText,
+        gesture,
+        history: state.transcript.slice(-20),
+      }),
+    });
+    const data = await res.json();
+
+    els.npcReplyEn.textContent = data.reply || "Hello!";
+    els.npcHintCn.textContent = data.pronunciationTip
+      ? `${data.pronunciationTip} · ${data.chineseHint || ""}`
+      : data.chineseHint || "";
+    renderChoices(data.choices || []);
+    world.showNpcSpeechBubble(state.currentNpc.id, state.currentNpc.name, data.reply, false);
+
+    if (data.storyProgress && els.storyBadge) {
+      els.storyBadge.textContent = data.storyProgress.completed
+        ? "🏆 剧情 3/3"
+        : data.storyProgress.beat === 2
+          ? "✨ 剧情 2/3"
+          : "🌱 剧情 1/3";
+      els.storyBadge.title = data.storyProgress.label || "";
+      if (data.storyProgress.completed) {
+        world.triggerCelebrate();
+        sfx.playStarFanfare();
+      }
+    }
+
+    const audit = data.audit || {};
+    const engLabel = data.engine === "llm" ? "大模型API" : data.engine === "safety-guard" ? "安全护栏" : "内置分级引擎";
+    els.auditBadge.textContent = `${state.level}受控 · ${audit.sentenceCount || 1}句/≤${audit.maxWordsAllowed || 6}词 · ${engLabel}`;
+
+    state.transcript.push({
+      role: "npc",
+      speaker: state.currentNpc.name,
+      text: data.reply,
+      time: nowHHMM(),
+    });
+
+    if (Array.isArray(data.matchedWords) && data.matchedWords.length > 0) {
+      for (const w of data.matchedWords) {
+        if (!state.masteredWords.has(w.toLowerCase())) {
+          state.masteredWords.add(w.toLowerCase());
+          state.collectedStars += 1;
+        }
+      }
+      state.missionsDone[1] = true;
+      if (state.masteredWords.size >= 2) state.missionsDone[2] = true;
+      sfx.playStarFanfare();
+      world.triggerCelebrate();
+    }
+
+    if (data.praise) showPraise(data.praise);
+    world.setNpcEmotion(state.currentNpc.id, data.emotion || "happy");
+    renderHud();
+
+    if (state.config?.voice?.autoSpeak !== false) {
+      speakEnglish(data.reply, data.ttsRate || 0.82, data.ttsPitch || 1.08, state.currentNpc.id);
+    }
+    syncStateToMobile(data.reply, data.choices);
+  } catch (err) {
+    els.npcHintCn.textContent = "网络开小差了，再试一次吧~";
+  } finally {
+    state.busy = false;
+    els.sendBtn.disabled = false;
+  }
+}
+
+function syncStateToMobile(npcLine = "", choices = [], shadowTarget = "") {
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(
+      JSON.stringify({
+        type: "tv_state",
+        unitTitle: state.currentUnit?.title || "",
+        npcName: state.currentNpc?.name || "",
+        level: state.level,
+        npcLine,
+        choices,
+        shadowTarget: shadowTarget || (state.shadowMode ? state.shadowData?.shadowTarget || "" : ""),
+      })
+    );
+  }
+}
+
+function loadUnit(unitId) {
+  const unit = state.units.find((u) => u.id === unitId) || state.units[0];
+  if (!unit) return;
+  exitShadowMode();
+  state.currentUnit = unit;
+  state.masteredWords.clear();
+  state.collectedStars = 0;
+  state.missionsDone = [false, false, false];
+  state.transcript = [];
+  state.demoRoundIdx = 0;
+  state.sessionStartMs = Date.now();
+  if (els.storyBadge) els.storyBadge.textContent = "🌱 剧情 1/3";
+
+  world.loadUnitWorld(unit);
+  selectNpc(unit.npcs?.[0], false);
+  renderHud();
+  // Automatically start the "Listen First & Shadow" 2-NPC Demo Theater 0.9s after entering a world!
+  setTimeout(() => {
+    if (state.currentUnit?.id === unit.id && !state.demoPlaying) {
+      startPeerDemoTheater(false);
+    }
+  }, 900);
+}
+
+function connectWebSocket() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const url = `${proto}//${location.host}/ws?room=${encodeURIComponent(state.roomCode)}&role=tv`;
+  const ws = new WebSocket(url);
+  state.ws = ws;
+
+  ws.onmessage = (evt) => {
+    let msg;
+    try { msg = JSON.parse(evt.data); } catch { return; }
+    if (msg.type === "presence") {
+      const connected = (msg.counts?.mobile || 0) > 0;
+      state.mobileConnected = connected;
+      els.phoneDot.classList.toggle("connected", connected);
+      els.phoneStatusText.textContent = connected
+        ? `手机体感已连 (${state.roomCode})`
+        : `扫码连手机 (${state.roomCode})`;
+      if (connected) {
+        els.qrModal.classList.remove("open");
+        showPraise("手机体感摄像头已连接！");
+        syncStateToMobile(els.npcReplyEn.textContent);
+      }
+    } else if (msg.type === "pose") {
+      world.applyMotionPose(msg);
+    } else if (msg.type === "gesture") {
+      if (msg.gesture === "wave") world.triggerWave();
+      if (msg.gesture === "jump") world.triggerJump();
+      if (msg.gesture === "celebrate") world.triggerCelebrate();
+      if (msg.gesture === "demo") startPeerDemoTheater(true);
+    } else if (msg.type === "speech" && msg.text) {
+      els.chatInput.value = msg.text;
+      sendChildTurn(msg.text, "");
+    }
+  };
+
+  ws.onclose = () => setTimeout(connectWebSocket, 2000);
+}
+
+function setupQrModal() {
+  const lanBase = state.info?.httpsLanUrl || `${location.protocol}//${location.host}`;
+  const mobileLanUrl = `${lanBase}/mobile?room=${state.roomCode}`;
+  const mobileLocalUrl = `${location.origin}/mobile?room=${state.roomCode}`;
+
+  els.roomCodeDisplay.textContent = state.roomCode;
+  els.mobileLanLink.textContent = mobileLanUrl;
+  els.mobileLanLink.href = mobileLanUrl;
+  els.mobileLocalLink.href = mobileLocalUrl;
+  els.qrContainer.innerHTML = renderQrSvg(mobileLanUrl, 210);
+}
+
+/* ==================== LOCAL WEBCAM QUICK MOTION FALLBACK ==================== */
+let localCamRaf = 0;
+let prevFrameData = null;
+
+async function toggleLocalWebcam() {
+  if (state.localCamActive) {
+    state.localCamActive = false;
+    cancelAnimationFrame(localCamRaf);
+    state.localStream?.getTracks().forEach((t) => t.stop());
+    els.webcamPip.style.display = "none";
+    els.localCamBtn.textContent = "📷 本机体感";
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240 }, audio: false });
+    state.localStream = stream;
+    state.localCamActive = true;
+    els.webcamVideo.srcObject = stream;
+    els.webcamPip.style.display = "block";
+    els.localCamBtn.textContent = "⏹ 关闭体感";
+    prevFrameData = null;
+    startSimpleOpticalTracker();
+  } catch (err) {
+    alert("无法开启本机摄像头（请确认浏览器权限，或改用手机扫码连接）：" + err.message);
+  }
+}
+
+function startSimpleOpticalTracker() {
+  const off = document.createElement("canvas");
+  off.width = 80;
+  off.height = 60;
+  const ctx = off.getContext("2d", { willReadFrequently: true });
+  let cooldownWave = 0;
+  let cooldownJump = 0;
+
+  const loop = () => {
+    if (!state.localCamActive) return;
+    localCamRaf = requestAnimationFrame(loop);
+    if (els.webcamVideo.readyState < 2) return;
+    ctx.drawImage(els.webcamVideo, 0, 0, 80, 60);
+    const frame = ctx.getImageData(0, 0, 80, 60).data;
+
+    if (prevFrameData) {
+      let sumX = 0, totalDiff = 0, topDiff = 0, leftTopDiff = 0, rightTopDiff = 0;
+      for (let y = 0; y < 60; y += 2) {
+        for (let x = 0; x < 80; x += 2) {
+          const i = (y * 80 + x) * 4;
+          const d = Math.abs(frame[i] - prevFrameData[i]) + Math.abs(frame[i + 1] - prevFrameData[i + 1]);
+          if (d > 48) {
+            totalDiff += d;
+            const mx = 80 - x;
+            sumX += mx * d;
+            if (y < 20) {
+              topDiff += d;
+              if (mx < 35) leftTopDiff += d;
+              if (mx > 45) rightTopDiff += d;
+            }
+          }
+        }
+      }
+      const now = performance.now();
+      if (totalDiff > 16000) {
+        const cx = sumX / totalDiff;
+        const leanX = Math.max(-1, Math.min(1, (cx - 40) / 22));
+        const rightRaised = rightTopDiff > 5500 ? 2.1 : 0.2;
+        const leftRaised = leftTopDiff > 5500 ? 2.1 : 0.2;
+        let gesture = "";
+        let isJumping = false;
+        if (topDiff > 15000 && now - cooldownJump > 1200) {
+          isJumping = true;
+          cooldownJump = now;
+        } else if ((rightTopDiff > 9000 || leftTopDiff > 9000) && now - cooldownWave > 1800) {
+          gesture = "wave";
+          cooldownWave = now;
+        }
+        world.applyMotionPose({ leanX, moveZ: 0, leftArmAngle: leftRaised, rightArmAngle: rightRaised, isJumping, gesture });
+        els.webcamStatus.textContent = gesture ? "检测到挥手 👋" : isJumping ? "检测到跳跃 🦘" : `追踪中 X:${leanX.toFixed(1)}`;
+      }
+    }
+    prevFrameData = new Uint8ClampedArray(frame);
+  };
+  loop();
+}
+
+/* ==================== VOICE INPUT ON TV/PC ==================== */
+function toggleTvMic() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    alert("当前浏览器不支持 Web Speech 语音识别，建议使用 Chrome/Edge，或直接输入/点击下方短句按钮体验！");
+    return;
+  }
+  if (state.listening && state.recognition) {
+    state.recognition.stop();
+    return;
+  }
+  const rec = new SR();
+  rec.lang = "en-US";
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  state.recognition = rec;
+  state.listening = true;
+  els.micBtn.textContent = "🎙️ 正在听英语...";
+  els.micBtn.classList.add("btn-success");
+
+  rec.onresult = (e) => {
+    let interim = "";
+    let finalText = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    if (interim) {
+      els.npcHintCn.textContent = `🎙️ 正在识别英语：“${interim}...”`;
+    }
+    if (finalText.trim()) {
+      els.chatInput.value = finalText.trim();
+      sendChildTurn(finalText.trim(), "");
+    }
+  };
+  rec.onerror = () => {
+    els.npcHintCn.textContent = "没听清刚才的声音，请再大声说一遍哦~";
+  };
+  rec.onend = () => {
+    state.listening = false;
+    els.micBtn.textContent = "🎤 开口说英语";
+    els.micBtn.classList.remove("btn-success");
+  };
+  rec.start();
+}
+
+/* ==================== FINISH SESSION & PARENT REPORT ==================== */
+async function finishSession() {
+  els.finishBtn.disabled = true;
+  els.finishBtn.textContent = "正在生成报告...";
+  try {
+    const durationSec = Math.max(10, Math.round((Date.now() - state.sessionStartMs) / 1000));
+    const res = await fetch("/api/sessions/finish", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        childId: state.currentChild?.id || "",
+        unitId: state.currentUnit.id,
+        level: state.level,
+        transcript: state.transcript,
+        durationSec,
+        collectedStars: state.collectedStars,
+      }),
+    });
+    const saved = await res.json();
+    const r = saved.report || {};
+    const st = saved.stats || {};
+    els.reportBody.innerHTML = `
+      <div class="stat-row">
+        <div class="stat-box"><div class="num">${st.turns || 0}</div><div class="lbl">开口轮次</div></div>
+        <div class="stat-box"><div class="num">${st.coveragePct || 0}%</div><div class="lbl">课本词掌握率</div></div>
+        <div class="stat-box"><div class="num">⭐ ${saved.collectedStars || 0}</div><div class="lbl">收集星星</div></div>
+      </div>
+      <p style="margin-bottom:12px;line-height:1.6;"><strong>综合总结：</strong>${r.summary || ""}</p>
+      <p style="margin-bottom:8px;"><strong>✅ 已开口课本词：</strong>${(st.targetWordsUsed || []).join(", ") || "暂无（鼓励下次多开口哦）"}</p>
+      <p style="margin-bottom:14px;"><strong>🌟 亲子延伸建议：</strong></p>
+      <ul style="padding-left:18px;line-height:1.7;margin-bottom:16px;">
+        ${(r.homeActivities || []).map((a) => `<li>${a}</li>`).join("")}
+      </ul>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <a href="/parent?child=${encodeURIComponent(state.currentChild?.id || "")}" class="btn btn-primary">前往家长中心查看完整报告</a>
+        <button class="btn btn-ghost" onclick="document.getElementById('report-modal').classList.remove('open')">继续游玩</button>
+      </div>
+    `;
+    els.reportModal.classList.add("open");
+  } catch (err) {
+    alert("生成报告失败：" + err.message);
+  } finally {
+    els.finishBtn.disabled = false;
+    els.finishBtn.textContent = "📊 结束报告";
+  }
+}
+
+function startEyeCareTimer(minutes = 15) {
+  clearInterval(state.eyeCareInterval);
+  state.eyeCareRemainSec = Math.max(1, Number(minutes) || 15) * 60;
+  const renderClock = () => {
+    const m = Math.floor(state.eyeCareRemainSec / 60);
+    const s = state.eyeCareRemainSec % 60;
+    if (els.eyeCareTimer) els.eyeCareTimer.textContent = `👀 ${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  };
+  renderClock();
+  state.eyeCareInterval = setInterval(() => {
+    state.eyeCareRemainSec -= 1;
+    if (state.eyeCareRemainSec <= 0) {
+      clearInterval(state.eyeCareInterval);
+      state.eyeCareRemainSec = 0;
+      renderClock();
+      speakEnglish("Time to rest our eyes! You did a great job today! See you tomorrow!", 0.82);
+      els.eyeCareModal?.classList.add("open");
+    } else {
+      renderClock();
+    }
+  }, 1000);
+}
+
+async function applyChildProfile(childId) {
+  const child = state.children.find((c) => c.id === childId) || state.children[0];
+  if (!child) return;
+  state.currentChild = child;
+  state.level = child.level || "L1";
+  if (els.hudChildBadge) els.hudChildBadge.textContent = `${child.childName.split(" ")[0]} · ${state.level}`;
+  els.levelBtns.forEach((b) => b.classList.toggle("active", b.dataset.level === state.level));
+
+  state.units = await fetch(`/api/textbooks?childId=${encodeURIComponent(child.id)}`).then((r) => r.json());
+  els.unitSelect.innerHTML = "";
+  for (const u of state.units) {
+    const opt = document.createElement("option");
+    opt.value = u.id;
+    opt.textContent = `${u.ownerChildId === child.id ? "★专属 " : ""}${u.title}`;
+    if (u.id === child.activeUnitId) opt.selected = true;
+    els.unitSelect.appendChild(opt);
+  }
+  if (world && child.avatarStyle?.tunicColor) world.setHeroColors(child.avatarStyle.tunicColor);
+  loadUnit(child.activeUnitId || state.units[0]?.id);
+  startEyeCareTimer(child.eyeCareMinutes || 15);
+  showPraise(`欢迎 ${child.childName} 进入开放世界！先听小伙伴示范哦~`);
+}
+
+/* ==================== BOOTSTRAP ==================== */
+const TIME_MODES = [
+  { key: "day", label: "☀️ 白天" },
+  { key: "sunset", label: "🌇 黄昏" },
+  { key: "night", label: "🌙 星空" },
+];
+let currentTimeIdx = 0;
+
+function cycleTimeMode() {
+  currentTimeIdx = (currentTimeIdx + 1) % TIME_MODES.length;
+  const m = TIME_MODES[currentTimeIdx];
+  if (els.timeCycleBtn) els.timeCycleBtn.textContent = m.label;
+  if (world) world.setTimeOfDay(m.key);
+  showPraise(`已切换至 ${m.label} 氛围！`);
+}
+
+if (els.timeCycleBtn) {
+  els.timeCycleBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    cycleTimeMode();
+  });
+}
+
+async function init() {
+  const [info, config, children] = await Promise.all([
+    fetch("/api/info").then((r) => r.json()),
+    fetch("/api/config").then((r) => r.json()),
+    fetch("/api/children").then((r) => r.json()),
+  ]);
+
+  state.info = info;
+  state.config = config;
+  state.children = children;
+
+  const urlChild = new URLSearchParams(location.search).get("child");
+  const initialChildId = urlChild || config.activeChildId || children[0]?.id;
+
+  els.childSelect.innerHTML = "";
+  for (const c of children) {
+    const opt = document.createElement("option");
+    opt.value = c.id;
+    opt.textContent = `${c.childName} (${c.level})`;
+    if (c.id === initialChildId) opt.selected = true;
+    els.childSelect.appendChild(opt);
+  }
+
+  els.levelBtns.forEach((btn) => {
+    btn.onclick = async () => {
+      state.level = btn.dataset.level;
+      if (els.hudChildBadge && state.currentChild) {
+        els.hudChildBadge.textContent = `${state.currentChild.childName.split(" ")[0]} · ${state.level}`;
+      }
+      els.levelBtns.forEach((b) => b.classList.toggle("active", b.dataset.level === state.level));
+      await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ level: state.level }),
+      });
+      showPraise(`已切换至 ${state.level} 英语难度！`);
+      startPeerDemoTheater(false);
+    };
+  });
+
+  world = new WonderWorld3D(els.canvasWrap, {
+    onNearNpcChange: (npc) => {
+      if (npc) selectNpc(npc, true);
+    },
+    onClickNpc: (npc) => {
+      if (!npc) return;
+      exitShadowMode();
+      selectNpc(npc, true);
+      showPraise(`已选择 ${npc.name}！快来打招呼吧~`);
+    },
+    onCycleTimeKey: () => cycleTimeMode(),
+    onZoneChange: (zoneLabel) => {
+      if (!els.zoneBanner) return;
+      els.zoneBanner.textContent = zoneLabel;
+      els.zoneBanner.style.opacity = "1";
+      clearTimeout(els.zoneBanner._t);
+      els.zoneBanner._t = setTimeout(() => { els.zoneBanner.style.opacity = "0"; }, 2600);
+    },
+    onJump: () => sfx.playJump(),
+    onStep: () => sfx.playStep(),
+    onCollectCoin: () => {
+      state.collectedStars += 1;
+      sfx.playCoin();
+      renderHud();
+    },
+    onCollectBlock: (word) => {
+      state.collectedStars += 1;
+      state.masteredWords.add(word.toLowerCase());
+      sfx.playBlockBump();
+      showPraise(`顶出问号砖块课本词：${word}！`);
+      speakEnglish(word, 0.76, 1.15);
+      renderHud();
+    },
+    onCollectWordStar: (word) => {
+      state.collectedStars += 1;
+      state.masteredWords.add(word.toLowerCase());
+      sfx.playStarFanfare();
+      showPraise(`收集到力量星星：${word}！`);
+      speakEnglish(word, 0.76, 1.15);
+      renderHud();
+    },
+    onWave: (nearNpcId) => {
+      if (nearNpcId) {
+        const npc = state.currentUnit?.npcs?.find((n) => n.id === nearNpcId);
+        if (npc) selectNpc(npc, false);
+      }
+      sendChildTurn("", "wave");
+    },
+  });
+
+  await applyChildProfile(initialChildId);
+  setupQrModal();
+  connectWebSocket();
+  renderMiniMapLoop();
+
+  els.childSelect.onchange = async () => {
+    await applyChildProfile(els.childSelect.value);
+    await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ activeChildId: els.childSelect.value }),
+    });
+  };
+  els.unitSelect.onchange = async () => {
+    loadUnit(els.unitSelect.value);
+    await fetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ activeUnitId: els.unitSelect.value }),
+    });
+  };
+  els.openDrawerBtn.onclick = () => els.drawerBackdrop.classList.add("open");
+  els.closeDrawerBtn.onclick = () => els.drawerBackdrop.classList.remove("open");
+  els.drawerBackdrop.onclick = (e) => {
+    if (e.target === els.drawerBackdrop) els.drawerBackdrop.classList.remove("open");
+  };
+  els.toggleTypeBtn.onclick = () => {
+    const showing = els.typeInputWrap.style.display !== "none";
+    els.typeInputWrap.style.display = showing ? "none" : "flex";
+    if (!showing) els.chatInput.focus();
+  };
+
+  els.demoPlayBtn.onclick = () => startPeerDemoTheater(true);
+  els.shadowReplayBtn.onclick = () => startPeerDemoTheater(false);
+  els.shadowSlowBtn.onclick = () => {
+    if (state.shadowData?.shadowTarget) {
+      speakEnglish(state.shadowData.shadowTarget, state.shadowData.slowRate || 0.68, 1.1);
+    }
+  };
+  els.shadowSkipBtn.onclick = () => exitShadowMode();
+  document.querySelectorAll(".zone-tp-btn").forEach((b) => {
+    b.onclick = () => {
+      sfx.playDemoChime();
+      world.teleportToZone(b.dataset.zone);
+    };
+  });
+  els.camZoomBtn.onclick = () => {
+    const mode = world.toggleCameraZoom();
+    els.camZoomBtn.textContent = mode === "wide" ? "🎥 远景俯瞰" : "🎥 近景跟拍";
+  };
+  els.sfxToggleBtn.onclick = () => {
+    sfx.enabled = !sfx.enabled;
+    els.sfxToggleBtn.textContent = sfx.enabled ? "🔊 音效" : "🔇 静音";
+  };
+
+  els.sendBtn.onclick = () => {
+    const val = els.chatInput.value;
+    els.chatInput.value = "";
+    sendChildTurn(val, "");
+  };
+  els.chatInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const val = els.chatInput.value;
+      els.chatInput.value = "";
+      sendChildTurn(val, "");
+    }
+  });
+  els.micBtn.onclick = toggleTvMic;
+  els.speakAgainBtn.onclick = () => speakEnglish(lastSpokenText || els.npcReplyEn.textContent, lastTtsRate);
+  els.openQrBtn.onclick = () => els.qrModal.classList.add("open");
+  els.closeQrBtn.onclick = () => els.qrModal.classList.remove("open");
+  els.localCamBtn.onclick = toggleLocalWebcam;
+  els.finishBtn.onclick = finishSession;
+  els.closeReportBtn.onclick = () => els.reportModal.classList.remove("open");
+  els.eyeCareFinishBtn.onclick = () => {
+    els.eyeCareModal.classList.remove("open");
+    finishSession();
+  };
+  els.eyeCareExtendBtn.onclick = () => {
+    els.eyeCareModal.classList.remove("open");
+    startEyeCareTimer(5);
+  };
+}
+
+init();
