@@ -126,8 +126,6 @@ export class WonderWorld3D {
     this.confetti = [];
     this.joySprites = [];
     this.dustPuffs = [];
-    this.wordMonster = null;
-    this.magicSpells = [];
     this.windmill = null;
     this.fountain = null;
     this.balloon = null;
@@ -225,15 +223,6 @@ export class WonderWorld3D {
     this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-
-    // 0. Check click on active 3D Word Monster!
-    if (this.wordMonster && !this.wordMonster.defeated) {
-      if (this.raycaster.intersectObject(this.wordMonster.root, true).length > 0) {
-        this.wordMonster.hitTimer = Math.max(this.wordMonster.hitTimer, 0.28);
-        if (this.callbacks.onClickMonster) this.callbacks.onClickMonster();
-        return;
-      }
-    }
 
     // 1. Check click on any NPC -> select, wave & greet!
     for (const npc of this.npcs) {
@@ -444,7 +433,6 @@ export class WonderWorld3D {
     this.fountain = null;
     this.balloon = null;
     this.currentZone = "";
-    this.clearWordMonster();
     this.endDemoFocus();
 
     const isSpace = unit.theme === "space";
@@ -878,205 +866,6 @@ export class WonderWorld3D {
     }
   }
 
-  clearWordMonster() {
-    if (this.wordMonster) {
-      this.scene.remove(this.wordMonster.root);
-      this.wordMonster = null;
-    }
-    for (const sp of this.magicSpells) this.scene.remove(sp.group);
-    this.magicSpells = [];
-  }
-
-  _createMonsterShieldSprite(hp, maxHp, word, icon) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 172;
-    const ctx = canvas.getContext("2d");
-
-    ctx.fillStyle = "rgba(88, 28, 135, 0.92)";
-    ctx.beginPath();
-    ctx.roundRect(14, 14, 484, 144, 34);
-    ctx.fill();
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = "#facc15";
-    ctx.stroke();
-
-    const hearts = "❤️".repeat(Math.max(0, hp)) + "🖤".repeat(Math.max(0, maxHp - hp));
-    ctx.font = "900 34px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#fde047";
-    ctx.fillText(hearts, 256, 56);
-
-    ctx.font = '900 46px "Nunito", "Microsoft YaHei", sans-serif';
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(`⚡ ${icon || "✨"} ${word}`, 256, 118);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
-    sp.scale.set(2.9, 0.96, 1);
-    return sp;
-  }
-
-  spawnWordMonster({ hp = 3, maxHp = 3, word = "apple", icon = "🍎" } = {}) {
-    this.clearWordMonster();
-    const isSpace = this.currentUnit?.theme === "space";
-    const mx = -2.6;
-    const mz = -1.3;
-    const baseY = Math.max(0, getTerrainHeight(mx, mz, isSpace));
-
-    const root = new THREE.Group();
-    root.position.set(mx, baseY, mz);
-
-    const body = new THREE.Group();
-    root.add(body);
-
-    // Goofy, adorable, bright Nintendo purple Word-Gobbler Boss (100% kid-friendly!)
-    const purpleMat = toonMat(0x9333ea, { roughness: 0.36 });
-    const bellyMat = toonMat(0xfef08a, { roughness: 0.45 });
-    const hornMat = toonMat(0xf59e0b, { roughness: 0.32 });
-    const cheekMat = toonMat(0xf472b6, { roughness: 0.45 });
-
-    const torso = addToonMesh(body, new THREE.SphereGeometry(1.18, 22, 18), purpleMat, {
-      pos: [0, 1.38, 0],
-      scale: [1.14, 1.06, 1.04],
-    });
-    // Cheerful yellow belly patch
-    addToonMesh(body, new THREE.SphereGeometry(0.76, 16, 14), bellyMat, {
-      pos: [0, 1.15, 0.62],
-      scale: [1.0, 0.95, 0.55],
-    });
-    // Cute golden bouncy horns
-    for (const sx of [-0.58, 0.58]) {
-      addToonMesh(body, new THREE.ConeGeometry(0.24, 0.72, 10), hornMat, {
-        pos: [sx, 2.52, 0.05],
-        rot: [0.1, 0, sx > 0 ? -0.38 : 0.38],
-      });
-    }
-    // Giant expressive googly eyes
-    const pupils = [];
-    for (const ex of [-0.42, 0.42]) {
-      addToonMesh(body, new THREE.SphereGeometry(0.32, 14, 12), toonMat(0xffffff, { roughness: 0.2 }), {
-        pos: [ex, 1.72, 0.92],
-      });
-      const pup = addToonMesh(body, new THREE.SphereGeometry(0.14, 10, 10), toonMat(0x111827, { roughness: 0.2 }), {
-        pos: [ex, 1.72, 1.18],
-      });
-      pupils.push(pup);
-      // Rosy cartoon cheeks
-      addToonMesh(body, new THREE.SphereGeometry(0.17, 10, 8), cheekMat, {
-        pos: [ex * 1.55, 1.38, 0.96],
-        scale: [1.2, 0.7, 0.5],
-        castShadow: false,
-      });
-    }
-    // Silly wide smiling mouth + two cute cartoon teeth
-    addToonMesh(body, new THREE.TorusGeometry(0.36, 0.08, 8, 16, Math.PI), toonMat(0x4c1d95), {
-      pos: [0, 1.24, 1.06],
-      rot: [0, 0, Math.PI],
-      castShadow: false,
-    });
-    for (const tx of [-0.18, 0.18]) {
-      addToonMesh(body, new THREE.ConeGeometry(0.09, 0.2, 6), toonMat(0xffffff), {
-        pos: [tx, 1.24, 1.14],
-        rot: [Math.PI, 0, 0],
-        castShadow: false,
-      });
-    }
-    // Waving stubby arms & bouncy feet
-    const leftArm = addToonMesh(body, new THREE.CapsuleGeometry(0.22, 0.48, 6, 10), purpleMat, {
-      pos: [-1.28, 1.48, 0.12],
-      rot: [0, 0, 0.75],
-    });
-    const rightArm = addToonMesh(body, new THREE.CapsuleGeometry(0.22, 0.48, 6, 10), purpleMat, {
-      pos: [1.28, 1.48, 0.12],
-      rot: [0, 0, -0.75],
-    });
-    for (const fx of [-0.52, 0.52]) {
-      addToonMesh(body, new THREE.SphereGeometry(0.34, 12, 10), hornMat, {
-        pos: [fx, 0.26, 0.22],
-        scale: [1.0, 0.72, 1.35],
-      });
-    }
-
-    // Glowing Magic Arena Ring on the ground
-    const aura = new THREE.Mesh(
-      new THREE.RingGeometry(1.55, 1.92, 32),
-      new THREE.MeshBasicMaterial({ color: 0xf472b6, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
-    );
-    aura.rotation.x = -Math.PI / 2;
-    aura.position.y = 0.08;
-    root.add(aura);
-
-    const shieldSprite = this._createMonsterShieldSprite(hp, maxHp, word, icon);
-    shieldSprite.position.set(0, 3.65, 0);
-    root.add(shieldSprite);
-
-    this.scene.add(root);
-    this.wordMonster = {
-      root,
-      body,
-      torso,
-      torsoMat: purpleMat,
-      leftArm,
-      rightArm,
-      pupils,
-      aura,
-      shieldSprite,
-      baseY,
-      hp,
-      maxHp,
-      hitTimer: 0,
-      defeated: false,
-      defeatTimer: 0,
-    };
-
-    // Position Hero cleanly across the plaza facing the Monster!
-    this.player.root.position.set(-2.6, 0, 4.2);
-    this.playerState.y = Math.max(0, getTerrainHeight(-2.6, 4.2, isSpace));
-    this.playerState.facing = Math.PI;
-    this.spawnConfetti(mx, baseY + 2.4, mz);
-  }
-
-  updateMonsterShield(hp, maxHp, word, icon) {
-    if (!this.wordMonster) return;
-    this.wordMonster.hp = hp;
-    this.wordMonster.maxHp = maxHp;
-    if (this.wordMonster.shieldSprite) this.wordMonster.root.remove(this.wordMonster.shieldSprite);
-    const sp = this._createMonsterShieldSprite(hp, maxHp, word, icon);
-    sp.position.set(0, 3.65, 0);
-    this.wordMonster.root.add(sp);
-    this.wordMonster.shieldSprite = sp;
-  }
-
-  fireMagicSpellAtMonster(isFinalHit = false, onImpact = null) {
-    if (!this.wordMonster || this.wordMonster.defeated) return;
-    this.triggerWave();
-    const start = new THREE.Vector3(this.player.root.position.x, this.playerState.y + 1.55, this.player.root.position.z - 0.4);
-    const target = new THREE.Vector3(this.wordMonster.root.position.x, this.wordMonster.baseY + 1.5, this.wordMonster.root.position.z);
-
-    const g = new THREE.Group();
-    g.position.copy(start);
-    const star = createStarMesh(0xfef08a);
-    star.scale.setScalar(0.95);
-    const halo = new THREE.Mesh(
-      new THREE.SphereGeometry(0.55, 12, 10),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
-    );
-    g.add(star, halo);
-    this.scene.add(g);
-
-    this.magicSpells.push({
-      group: g,
-      start,
-      target,
-      progress: 0,
-      isFinalHit,
-      onImpact,
-    });
-  }
-
   spawnJoyParticles(x, y, z, emoji = "⭐") {
     for (let i = 0; i < 4; i++) {
       const c = document.createElement("canvas");
@@ -1351,66 +1140,6 @@ export class WonderWorld3D {
     if (nearId !== this.nearestNpcId) {
       this.nearestNpcId = nearId;
       if (this.callbacks.onNearNpcChange) this.callbacks.onNearNpcChange(closest && nearId ? closest.data : null);
-    }
-
-    // 5b. Animate 3D Word Monster Boss & Flying Rainbow Magic Star-Beams!
-    if (this.wordMonster) {
-      const m = this.wordMonster;
-      if (m.defeated) {
-        m.defeatTimer += dt;
-        m.body.rotation.y += dt * 14;
-        const sc = Math.max(0.01, 1 - m.defeatTimer * 1.45);
-        m.body.scale.setScalar(sc);
-        m.body.position.y = m.defeatTimer * 2.2;
-        if (m.defeatTimer > 0.72) {
-          this.clearWordMonster();
-        }
-      } else {
-        m.aura.rotation.z = t * 1.6;
-        m.leftArm.rotation.z = 0.75 + Math.sin(t * 6.5) * 0.35;
-        m.rightArm.rotation.z = -0.75 - Math.sin(t * 6.5) * 0.35;
-        if (m.hitTimer > 0) {
-          m.hitTimer -= dt;
-          const wobble = Math.sin(m.hitTimer * 36);
-          m.body.scale.set(1.22 + wobble * 0.14, 0.74 - wobble * 0.12, 1.22);
-          m.body.rotation.y = wobble * 0.45;
-          m.torsoMat.color.setHex(Math.floor(m.hitTimer * 18) % 2 === 0 ? 0xfacc15 : 0xec4899);
-        } else {
-          m.body.position.y = Math.abs(Math.sin(t * 3.4)) * 0.42;
-          m.body.scale.set(1 + Math.sin(t * 6.8) * 0.05, 1 - Math.sin(t * 6.8) * 0.05, 1);
-          m.body.rotation.y = Math.sin(t * 1.6) * 0.22;
-          m.torsoMat.color.setHex(0x9333ea);
-        }
-      }
-    }
-
-    for (let i = this.magicSpells.length - 1; i >= 0; i--) {
-      const sp = this.magicSpells[i];
-      sp.progress += dt * 2.4;
-      const u = Math.min(1, sp.progress);
-      sp.group.position.lerpVectors(sp.start, sp.target, u);
-      sp.group.position.y += Math.sin(u * Math.PI) * 1.4;
-      sp.group.rotation.z += dt * 14;
-      sp.group.rotation.y += dt * 10;
-      if (Math.random() < 0.65) {
-        this._spawnDust(sp.group.position.x, sp.group.position.y, sp.group.position.z, 1);
-      }
-      if (u >= 1) {
-        this.scene.remove(sp.group);
-        this.magicSpells.splice(i, 1);
-        if (this.wordMonster && !this.wordMonster.defeated) {
-          this.wordMonster.hitTimer = 0.65;
-          this.spawnConfetti(sp.target.x, sp.target.y + 0.8, sp.target.z);
-          this.spawnJoyParticles(sp.target.x, sp.target.y + 1.0, sp.target.z, sp.isFinalHit ? "🏆" : "⭐");
-          if (sp.isFinalHit) {
-            this.wordMonster.defeated = true;
-            this.wordMonster.defeatTimer = 0;
-            this.spawnConfetti(sp.target.x, sp.target.y + 1.4, sp.target.z);
-            this.triggerCelebrate();
-          }
-        }
-        if (sp.onImpact) sp.onImpact();
-      }
     }
 
     // 5. Collectibles & Particles

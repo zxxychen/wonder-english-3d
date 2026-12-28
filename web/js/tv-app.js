@@ -44,15 +44,6 @@ const state = {
   immersionOnlyEn: false,
   tprRoundIdx: 0,
   tprActive: false,
-  // Word Monster Raid Boss Battle state
-  monsterRaid: {
-    active: false,
-    hp: 3,
-    maxHp: 3,
-    queue: [],
-    currentWord: "",
-    superCharged: false,
-  },
 };
 
 const els = {
@@ -73,14 +64,6 @@ const els = {
   eyeCareFinishBtn: document.getElementById("eyecare-finish-btn"),
   eyeCareExtendBtn: document.getElementById("eyecare-extend-btn"),
   demoPlayBtn: document.getElementById("demo-play-btn"),
-  monsterRaidBtn: document.getElementById("monster-raid-btn"),
-  monsterBanner: document.getElementById("monster-banner"),
-  monsterTitle: document.getElementById("monster-title"),
-  monsterHearts: document.getElementById("monster-hearts"),
-  monsterSpellPrompt: document.getElementById("monster-spell-prompt"),
-  monsterSpellRow: document.getElementById("monster-spell-row"),
-  monsterHintBtn: document.getElementById("monster-hint-btn"),
-  monsterExitBtn: document.getElementById("monster-exit-btn"),
   tprQuizBtn: document.getElementById("tpr-quiz-btn"),
   immersionToggleBtn: document.getElementById("immersion-toggle-btn"),
   timeCycleBtn: document.getElementById("time-cycle-btn"),
@@ -191,7 +174,6 @@ function setNpcEnglishLine(text) {
   }
 }
 
-
 function setChineseHint(text) {
   if (!els.npcHintCn) return;
   els.npcHintCn.textContent = text || "";
@@ -239,157 +221,6 @@ function startTprListenFindQuiz() {
     els.tprQuizRow.appendChild(btn);
   }
 }
-
-/* ==================== WORD MONSTER RAID (英语魔法打怪兽!) ==================== */
-function stopMonsterRaid(silent = false) {
-  state.monsterRaid.active = false;
-  state.monsterRaid.superCharged = false;
-  els.monsterBanner?.classList.remove("active");
-  world?.clearWordMonster();
-  if (!silent) {
-    setChineseHint("打怪兽暂停啦！随时可以再点顶部「👾 打怪兽」继续挑战~");
-  }
-}
-
-function renderMonsterSpellRound() {
-  const raid = state.monsterRaid;
-  if (!raid.active) return;
-  const word = raid.queue[raid.maxHp - raid.hp] || raid.queue[0] || "apple";
-  raid.currentWord = word;
-  const card = lookupWordCard(word);
-
-  if (els.monsterHearts) {
-    els.monsterHearts.textContent = "❤️".repeat(Math.max(0, raid.hp)) + "🖤".repeat(Math.max(0, raid.maxHp - raid.hp));
-  }
-  const spellLine =
-    state.level === "L1"
-      ? `${word}!`
-      : state.level === "L2"
-        ? `Magic ${word}, go!`
-        : `Magic spell, zap with ${word}!`;
-
-  if (els.monsterSpellPrompt) {
-    els.monsterSpellPrompt.textContent = `✨ 念出魔法词发射星光弹：${card.icon} "${spellLine}"${raid.superCharged ? " ⚡体感2倍蓄力!" : ""}`;
-  }
-  setNpcEnglishLine(`Hehe! Say "${word}" to zap me!`);
-  setChineseHint("🎤 点击红色麦克风大声喊出魔法词，或点下方魔法卡发起攻击！（跳起来可蓄力⚡）");
-
-  world?.updateMonsterShield(raid.hp, raid.maxHp, word, card.icon);
-
-  // Render 3 big illustrated magic spell cards (1 right spell + 2 distractors) so 3-year-olds can also play immediately!
-  const pool = [...new Set((state.currentUnit?.targetWords || ["apple", "banana", "orange"]).filter(Boolean))];
-  const distractors = pool.filter((w) => w.toLowerCase() !== word.toLowerCase()).slice(0, 2);
-  const cards = [word, ...distractors].sort((a, b) => ((a.charCodeAt(0) + raid.hp * 5) % 9) - ((b.charCodeAt(0) + raid.hp * 5) % 9));
-
-  if (els.monsterSpellRow) {
-    els.monsterSpellRow.innerHTML = "";
-    for (const w of cards) {
-      const c = lookupWordCard(w);
-      const btn = document.createElement("button");
-      btn.className = "tpr-card-btn";
-      btn.innerHTML = `<span class="tpr-card-icon">${c.icon}</span><span class="tpr-card-word">⚡ ${w}</span>`;
-      btn.onclick = () => castMonsterSpell(w);
-      els.monsterSpellRow.appendChild(btn);
-    }
-  }
-  renderChoices([spellLine, `Zap! ${word}!`]);
-}
-
-function startMonsterRaid() {
-  if (!state.currentUnit) return;
-  exitShadowMode();
-  if (els.tprQuizRow) els.tprQuizRow.style.display = "none";
-  state.tprActive = false;
-
-  const words = [...new Set((state.currentUnit.targetWords || ["apple", "banana", "orange"]).filter(Boolean))];
-  const queue = words.slice(0, 3);
-  while (queue.length < 3) queue.push(words[queue.length % words.length] || "apple");
-
-  state.monsterRaid = {
-    active: true,
-    hp: 3,
-    maxHp: 3,
-    queue,
-    currentWord: queue[0],
-    superCharged: false,
-  };
-
-  els.monsterBanner?.classList.add("active");
-  if (els.monsterTitle) els.monsterTitle.textContent = "👾 捣蛋单词怪来捣乱啦！";
-  const firstCard = lookupWordCard(queue[0]);
-  world?.spawnWordMonster({ hp: 3, maxHp: 3, word: queue[0], icon: firstCard.icon });
-  sfx.playMonsterAppear();
-  renderMonsterSpellRound();
-  showPraise("👾 单词大怪兽出现啦！大声喊出英语魔法词打败它！");
-  speakEnglish(`Hehe! I am the Word Monster! Say ${queue[0]} to zap me!`, state.level === "L1" ? 0.76 : 0.88, 0.92);
-}
-
-function castMonsterSpell(spokenText) {
-  const raid = state.monsterRaid;
-  if (!raid.active || !raid.currentWord) return false;
-
-  const low = String(spokenText || "").toLowerCase().trim();
-  const target = raid.currentWord.toLowerCase();
-  const targetRoot = target.replace(/s$/, "");
-  const matched =
-    low.includes(target) ||
-    low.includes(targetRoot) ||
-    low.split(/\s+/).some((tok) => tok.replace(/[^a-z]/g, "").startsWith(targetRoot.slice(0, 4)));
-
-  if (!matched) {
-    sfx.playDemoChime();
-    showPraise(`差一点点！再听一遍魔法词「${raid.currentWord}」哦~`);
-    showWordFlashcard(raid.currentWord, true);
-    return true;
-  }
-
-  // Record spoken turn for Parent Learning Report!
-  state.transcript.push({
-    role: "child",
-    speaker: state.currentChild?.childName || state.config?.childName || "孩子",
-    text: `[打怪兽魔法] ${spokenText}`,
-    time: nowHHMM(),
-  });
-  state.masteredWords.add(target);
-  const bonus = raid.superCharged ? 3 : 2;
-  state.collectedStars += bonus;
-  raid.superCharged = false;
-  raid.hp = Math.max(0, raid.hp - 1);
-  const isFinal = raid.hp <= 0;
-
-  sfx.playMagicCast();
-  showWordFlashcard(raid.currentWord, false);
-  renderHud();
-
-  world?.fireMagicSpellAtMonster(isFinal, () => {
-    if (isFinal) {
-      sfx.playBossVictory();
-      state.collectedStars += 5;
-      state.missionsDone[1] = true;
-      state.missionsDone[2] = true;
-      renderHud();
-      if (els.monsterHearts) els.monsterHearts.textContent = "🏆 胜利通关！";
-      if (els.monsterTitle) els.monsterTitle.textContent = "🎉 打败了捣蛋单词怪！+5⭐ 大奖！";
-      if (els.monsterSpellPrompt) els.monsterSpellPrompt.textContent = "🌟 你用英语魔法守护了整个村落，太厉害啦！";
-      if (els.monsterSpellRow) els.monsterSpellRow.innerHTML = "";
-      setNpcEnglishLine("Hooray! You beat the Word Monster! You are an English Hero!");
-      setChineseHint("🏆 胜利！你用英语魔法打败了大怪兽，获得 +5 颗荣耀星星！");
-      showPraise("🏆 恭喜通关！打败了捣蛋单词怪 +5⭐！");
-      speakEnglish("Hooray! You beat the Word Monster! You are an English Hero!", 0.84, 1.15);
-      setTimeout(() => {
-        state.monsterRaid.active = false;
-        els.monsterBanner?.classList.remove("active");
-      }, 3400);
-    } else {
-      sfx.playMonsterHit();
-      showPraise(`💥 命中怪兽！+${bonus}⭐ 还剩 ${raid.hp} 颗心！`);
-      speakEnglish(`Whoa! Ticklish! Awesome ${target}! Next spell: ${raid.queue[raid.maxHp - raid.hp]}!`, 0.82, 1.1);
-      renderMonsterSpellRound();
-    }
-  });
-  return true;
-}
-
 
 function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null) {
   return new Promise((resolve) => {
@@ -493,7 +324,6 @@ function renderShadowWordChips(words, results = null) {
   }
 }
 
-
 async function startPeerDemoTheater(advanceRound = false) {
   if (!state.currentUnit) return;
   if (advanceRound) state.demoRoundIdx += 1;
@@ -570,7 +400,6 @@ async function startPeerDemoTheater(advanceRound = false) {
     exitShadowMode();
   }
 }
-
 
 /* ==================== LIVE ZELDA MINI-MAP RADAR ==================== */
 function renderMiniMapLoop() {
@@ -673,7 +502,6 @@ function selectNpc(npc, autoGreet = false) {
   }
 }
 
-
 function renderChoices(choices = []) {
   els.choiceRow.innerHTML = "";
   for (const c of choices) {
@@ -686,17 +514,10 @@ function renderChoices(choices = []) {
   }
 }
 
-
 async function sendChildTurn(text = "", gesture = "") {
   if (state.busy || !state.currentUnit || !state.currentNpc) return;
   const cleanText = (text || "").trim();
   if (!cleanText && !gesture) return;
-
-  // If Word Monster Raid is active, spoken English directly casts a Magic Star-Beam Spell!
-  if (state.monsterRaid.active && cleanText) {
-    castMonsterSpell(cleanText);
-    return;
-  }
 
   // If child is currently in "Shadowing / Imitation" phase, grade their imitation word-by-word first!
   if (state.shadowMode && state.shadowData && cleanText) {
@@ -826,7 +647,6 @@ async function sendChildTurn(text = "", gesture = "") {
   }
 }
 
-
 function syncStateToMobile(npcLine = "", choices = [], shadowTarget = "") {
   if (state.ws && state.ws.readyState === WebSocket.OPEN) {
     state.ws.send(
@@ -843,12 +663,10 @@ function syncStateToMobile(npcLine = "", choices = [], shadowTarget = "") {
   }
 }
 
-
 function loadUnit(unitId) {
   const unit = state.units.find((u) => u.id === unitId) || state.units[0];
   if (!unit) return;
   exitShadowMode();
-  stopMonsterRaid(true);
   state.currentUnit = unit;
   state.masteredWords.clear();
   state.collectedStars = 0;
@@ -944,7 +762,6 @@ async function toggleLocalWebcam() {
     alert("无法开启本机摄像头（请确认浏览器权限，或改用手机扫码连接）：" + err.message);
   }
 }
-
 
 function startSimpleOpticalTracker() {
   const off = document.createElement("canvas");
@@ -1096,7 +913,6 @@ async function finishSession() {
   }
 }
 
-
 function startEyeCareTimer(minutes = 15) {
   clearInterval(state.eyeCareInterval);
   state.eyeCareRemainSec = Math.max(1, Number(minutes) || 15) * 60;
@@ -1224,20 +1040,7 @@ async function init() {
       clearTimeout(els.zoneBanner._t);
       els.zoneBanner._t = setTimeout(() => { els.zoneBanner.style.opacity = "0"; }, 2600);
     },
-    onJump: () => {
-      sfx.playJump();
-      if (state.monsterRaid.active && !state.monsterRaid.superCharged) {
-        state.monsterRaid.superCharged = true;
-        showPraise("⚡ 跳跃蓄力成功！喊出魔法词发射 2 倍星光弹！");
-        renderMonsterSpellRound();
-      }
-    },
-    onClickMonster: () => {
-      if (state.monsterRaid.active && state.monsterRaid.currentWord) {
-        showWordFlashcard(state.monsterRaid.currentWord, true);
-        showPraise(`快大声念出魔法词「${state.monsterRaid.currentWord}」攻击怪兽！`);
-      }
-    },
+    onJump: () => sfx.playJump(),
     onStep: () => sfx.playStep(),
     onCollectCoin: () => {
       state.collectedStars += 1;
@@ -1302,13 +1105,6 @@ async function init() {
   };
 
   els.demoPlayBtn.onclick = () => startPeerDemoTheater(true);
-  if (els.monsterRaidBtn) els.monsterRaidBtn.onclick = () => startMonsterRaid();
-  if (els.monsterHintBtn) {
-    els.monsterHintBtn.onclick = () => {
-      if (state.monsterRaid.currentWord) showWordFlashcard(state.monsterRaid.currentWord, true);
-    };
-  }
-  if (els.monsterExitBtn) els.monsterExitBtn.onclick = () => stopMonsterRaid(false);
   if (els.tprQuizBtn) els.tprQuizBtn.onclick = () => startTprListenFindQuiz();
   if (els.immersionToggleBtn) {
     els.immersionToggleBtn.onclick = () => {

@@ -75,41 +75,6 @@ class SoundFX {
   playStep() {
     this._tone(140, 0, 0.04, "sine", 0.035, 90);
   }
-
-  playMonsterAppear() {
-    // Playful bouncy Mario/Kirby mini-boss entrance
-    this._tone(220, 0, 0.14, "sawtooth", 0.08, 165);
-    this._tone(185, 0.14, 0.14, "sawtooth", 0.08, 260);
-    this._tone(310, 0.28, 0.24, "triangle", 0.13, 196);
-  }
-
-  playMagicCast() {
-    // Sparkling star-beam launch whoosh
-    this._tone(520, 0, 0.18, "sine", 0.13, 1280);
-    this._tone(780, 0.06, 0.16, "triangle", 0.11, 1560);
-  }
-
-  playMonsterHit() {
-    // Funny squishy cartoon boing + bright star ping
-    this._tone(420, 0, 0.12, "square", 0.09, 180);
-    this._tone(660, 0.09, 0.12, "triangle", 0.14, 990);
-    this._tone(1174.66, 0.16, 0.2, "sine", 0.12);
-  }
-
-  playBossVictory() {
-    // Triumphant Nintendo level-clear fanfare!
-    const seq = [
-      [523.25, 0.0, 0.11],
-      [659.25, 0.1, 0.11],
-      [783.99, 0.2, 0.11],
-      [1046.5, 0.3, 0.18],
-      [880.0, 0.48, 0.12],
-      [1046.5, 0.6, 0.42],
-    ];
-    for (const [f, off, dur] of seq) {
-      this._tone(f, off, dur, "triangle", 0.16);
-    }
-  }
 }
 
 export const sfx = new SoundFX();
