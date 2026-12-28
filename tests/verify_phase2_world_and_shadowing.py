@@ -45,6 +45,7 @@ async def run_phase2_verification():
         # 1. Verify all new modular 3D JS assets serve HTTP 200
         js_modules = [
             "/js/asset-loader.js",
+            "/js/pedagogy.js",
             "/js/textures.js",
             "/js/sound-fx.js",
             "/js/world-terrain.js",

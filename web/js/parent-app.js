@@ -109,6 +109,20 @@ function renderReports() {
 
           ${tipsHtml ? `<div style="margin-bottom:14px;"><div style="font-size:14px;font-weight:800;margin-bottom:8px;">🌱 温和纠偏与提升建议</div>${tipsHtml}</div>` : ""}
 
+          ${
+            Array.isArray(r.bedtimeScript) && r.bedtimeScript.length
+              ? `<div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:16px;padding:12px 16px;margin-bottom:14px;">
+                  <div style="font-size:14px;font-weight:900;color:#15803d;margin-bottom:6px;">🌙 睡前 2 分钟亲子英语小剧本（照着念即可）</div>
+                  ${r.bedtimeScript
+                    .map(
+                      (b) =>
+                        `<div style="font-size:13px;line-height:1.65;margin-bottom:4px;"><strong>${b.role}：</strong><span style="color:#14532d;font-weight:700;">"${b.en}"</span> <span style="color:var(--text-muted);">（${b.cn}）</span></div>`
+                    )
+                    .join("")}
+                </div>`
+              : ""
+          }
+
           <details>
             <summary style="cursor:pointer;font-weight:800;font-size:14px;color:var(--primary);margin-bottom:8px;">💬 查看本次完整对话记录（${(s.transcript || []).length} 条）</summary>
             <div class="transcript-box">${transcriptHtml || "暂无对话明细"}</div>

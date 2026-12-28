@@ -672,9 +672,122 @@ button, input, select, textarea {
 }
 
 .shadow-word.miss {
-  background: #fee2e2;
-  border-color: #f87171;
-  color: #991b1b;
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+/* Big Illustrated Word Flashcard Popup (Pre-Reader Direct Method!) */
+.word-flashcard {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-16px) scale(0.92);
+  z-index: 38;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px;
+  border-radius: 24px;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(16px);
+  border: 2px solid rgba(253, 224, 71, 0.8);
+  color: #fff;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.word-flashcard.show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.fc-icon {
+  font-size: 46px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.3));
+}
+
+.fc-word {
+  font-size: 28px;
+  font-weight: 900;
+  color: #fde047;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+
+.fc-syllables {
+  font-size: 14px;
+  font-weight: 800;
+  color: #bae6fd;
+  margin-top: 2px;
+}
+
+.fc-cn {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Clickable English Words in NPC Dialogue (Tap any word to hear phonics!) */
+.tap-word {
+  display: inline-block;
+  padding: 0 3px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.tap-word:hover {
+  background: rgba(253, 224, 71, 0.25);
+  color: #fde047;
+  transform: translateY(-1px);
+}
+
+/* Listen & Find TPR Picture Quiz Cards */
+.tpr-quiz-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 8px 0 10px;
+}
+
+.tpr-card-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.13);
+  border: 2px solid rgba(255, 255, 255, 0.26);
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.tpr-card-btn:hover {
+  background: rgba(250, 204, 21, 0.24);
+  border-color: #fde047;
+  transform: translateY(-2px);
+}
+
+.tpr-card-btn.correct {
+  background: rgba(34, 197, 94, 0.34);
+  border-color: #4ade80;
+}
+
+.tpr-card-icon {
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+.tpr-card-word {
+  font-size: 16px;
+  font-weight: 900;
 }
 
 /* ==================== CLEAN FULL-SCREEN NINTENDO TV HUD ==================== */
@@ -807,10 +920,10 @@ button, input, select, textarea {
 }
 
 .zelda-line-en {
-  font-size: clamp(18px, 2.1vw, 24px);
+  font-size: clamp(21px, 2.5vw, 28px);
   font-weight: 900;
   color: #ffffff;
-  line-height: 1.3;
+  line-height: 1.32;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 

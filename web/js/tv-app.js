@@ -8,6 +8,7 @@
 import { WonderWorld3D } from "./tv-world.js";
 import { renderQrSvg } from "./qrcode-min.js";
 import { sfx } from "./sound-fx.js";
+import { buildTprChallenge, lookupWordCard, pickPhraseIcon } from "./pedagogy.js";
 
 const state = {
   info: null,
@@ -39,6 +40,10 @@ const state = {
   demoRunToken: 0,
   shadowMode: false,
   shadowData: null,
+  // Child Pedagogy & Immersion state
+  immersionOnlyEn: false,
+  tprRoundIdx: 0,
+  tprActive: false,
 };
 
 const els = {
@@ -53,12 +58,23 @@ const els = {
   unitSelect: document.getElementById("unit-select"),
   levelBtns: document.querySelectorAll(".level-tab"),
   starCount: document.getElementById("star-count"),
+  stickerBar: document.getElementById("sticker-bar"),
   eyeCareTimer: document.getElementById("eyecare-timer"),
   eyeCareModal: document.getElementById("eyecare-modal"),
   eyeCareFinishBtn: document.getElementById("eyecare-finish-btn"),
   eyeCareExtendBtn: document.getElementById("eyecare-extend-btn"),
   demoPlayBtn: document.getElementById("demo-play-btn"),
+  tprQuizBtn: document.getElementById("tpr-quiz-btn"),
+  immersionToggleBtn: document.getElementById("immersion-toggle-btn"),
   timeCycleBtn: document.getElementById("time-cycle-btn"),
+  wordFlashcard: document.getElementById("word-flashcard"),
+  fcIcon: document.getElementById("fc-icon"),
+  fcWord: document.getElementById("fc-word"),
+  fcSyllables: document.getElementById("fc-syllables"),
+  fcCn: document.getElementById("fc-cn"),
+  fcSpeakBtn: document.getElementById("fc-speak-btn"),
+  tprQuizRow: document.getElementById("tpr-quiz-row"),
+  slowSpeakBtn: document.getElementById("slow-speak-btn"),
   camZoomBtn: document.getElementById("cam-zoom-btn"),
   sfxToggleBtn: document.getElementById("sfx-toggle-btn"),
   zoneBanner: document.getElementById("zone-banner"),
@@ -115,6 +131,97 @@ function showPraise(text) {
   showPraise._t = setTimeout(() => els.praiseToast.classList.remove("show"), 2800);
 }
 
+/** Pop a big picture-word flashcard (Direct Method for pre-readers ages 3–12) and speak it slowly! */
+function showWordFlashcard(rawWord, autoSpeak = true) {
+  const card = lookupWordCard(rawWord);
+  if (!card.word || !els.wordFlashcard) return;
+  els.fcIcon.textContent = card.icon;
+  els.fcWord.textContent = card.word;
+  els.fcSyllables.textContent = card.syllables;
+  els.fcCn.textContent = state.immersionOnlyEn ? "" : card.cn;
+  els.fcCn.style.display = state.immersionOnlyEn || !card.cn ? "none" : "block";
+  els.fcSpeakBtn.onclick = () => speakEnglish(card.word, 0.64, 1.12);
+  els.wordFlashcard.classList.add("show");
+  clearTimeout(showWordFlashcard._t);
+  showWordFlashcard._t = setTimeout(() => els.wordFlashcard.classList.remove("show"), 3600);
+  if (autoSpeak) speakEnglish(card.word, 0.68, 1.14);
+}
+
+/** Render NPC English line with tap-to-hear individual words & picture flashcards! */
+function setNpcEnglishLine(text) {
+  if (!els.npcReplyEn) return;
+  els.npcReplyEn.innerHTML = "";
+  const tokens = String(text || "").split(/(\s+)/);
+  for (const tok of tokens) {
+    if (!tok.trim()) {
+      els.npcReplyEn.appendChild(document.createTextNode(tok));
+      continue;
+    }
+    const clean = tok.replace(/[^a-zA-Z]/g, "");
+    if (clean.length >= 2) {
+      const span = document.createElement("span");
+      span.className = "tap-word";
+      span.textContent = tok;
+      span.title = "点击听慢速拼读";
+      span.onclick = (e) => {
+        e.stopPropagation();
+        showWordFlashcard(clean, true);
+      };
+      els.npcReplyEn.appendChild(span);
+    } else {
+      els.npcReplyEn.appendChild(document.createTextNode(tok));
+    }
+  }
+}
+
+function setChineseHint(text) {
+  if (!els.npcHintCn) return;
+  els.npcHintCn.textContent = text || "";
+  els.npcHintCn.style.display = state.immersionOnlyEn ? "none" : "block";
+}
+
+function startTprListenFindQuiz() {
+  if (!state.currentUnit || !els.tprQuizRow) return;
+  exitShadowMode();
+  state.tprActive = true;
+  const quiz = buildTprChallenge(state.currentUnit, state.level, state.tprRoundIdx++);
+  setNpcEnglishLine(quiz.promptEn);
+  setChineseHint(`🎯 听英语声音，点出对应的图卡并跟着大声读一遍！`);
+  speakEnglish(quiz.promptEn, state.level === "L1" ? 0.72 : 0.84, 1.12);
+
+  els.tprQuizRow.innerHTML = "";
+  els.tprQuizRow.style.display = "grid";
+  for (const opt of quiz.options) {
+    const btn = document.createElement("button");
+    btn.className = "tpr-card-btn";
+    btn.innerHTML = `<span class="tpr-card-icon">${opt.icon}</span><span class="tpr-card-word">${opt.word}</span>`;
+    btn.onclick = () => {
+      if (opt.word.toLowerCase() === quiz.target.toLowerCase()) {
+        btn.classList.add("correct");
+        state.collectedStars += 2;
+        state.masteredWords.add(opt.word.toLowerCase());
+        sfx.playStarFanfare();
+        world?.triggerCelebrate();
+        showWordFlashcard(opt.word, false);
+        showPraise(`答对啦！${opt.icon} ${opt.word} +2⭐`);
+        speakEnglish(`Yes! ${opt.word}! Great job!`, 0.78, 1.15);
+        renderHud();
+        setTimeout(() => {
+          if (state.tprActive) {
+            state.tprActive = false;
+            els.tprQuizRow.style.display = "none";
+          }
+        }, 1600);
+      } else {
+        sfx.playDemoChime();
+        speakEnglish(`That is ${opt.word}! Let's find ${quiz.target}!`, 0.74, 1.1);
+        setChineseHint(`那是 ${opt.icon} ${opt.word}，再听听我们要找的是哪个词哦~`);
+      }
+    };
+    els.tprQuizRow.appendChild(btn);
+  }
+}
+
 function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null) {
   return new Promise((resolve) => {
     if (speakingNpcId && world) world.setNpcTalking(speakingNpcId, true);
@@ -165,14 +272,20 @@ function renderHud() {
   const unit = state.currentUnit;
   if (!unit) return;
   els.starCount.textContent = `⭐ ${state.collectedStars}`;
+  if (els.stickerBar) {
+    const filled = Math.min(3, Math.floor((state.collectedStars + state.masteredWords.size) / 2));
+    const badges = ["🏅", "🌟", "👑"];
+    els.stickerBar.textContent = [0, 1, 2].map((i) => (i < filled ? badges[i] : "☆")).join("");
+  }
 
   els.wordChips.innerHTML = "";
   for (const w of unit.targetWords || []) {
+    const card = lookupWordCard(w);
     const btn = document.createElement("button");
     btn.className = "word-chip" + (state.masteredWords.has(w.toLowerCase()) ? " mastered" : "");
-    btn.textContent = (state.masteredWords.has(w.toLowerCase()) ? "⭐ " : "") + w;
-    btn.title = "点击朗读这个课本单词";
-    btn.onclick = () => speakEnglish(w, 0.74, 1.1);
+    btn.textContent = `${state.masteredWords.has(w.toLowerCase()) ? "⭐ " : ""}${card.icon} ${w}`;
+    btn.title = "点击弹出图卡并慢速朗读";
+    btn.onclick = () => showWordFlashcard(w, true);
     els.wordChips.appendChild(btn);
   }
 
@@ -200,11 +313,13 @@ function renderShadowWordChips(words, results = null) {
   els.shadowWordsRow.innerHTML = "";
   const list = results || words.map((w) => ({ word: w, matched: null }));
   for (const item of list) {
+    const card = lookupWordCard(item.word);
     const span = document.createElement("button");
     span.className = "shadow-word" + (item.matched === true ? " hit" : item.matched === false ? " miss" : "");
-    span.textContent = (item.matched === true ? "✓ " : "") + item.word;
-    span.title = "点击单独听这个词的读音";
-    span.onclick = () => speakEnglish(item.word, 0.72, 1.1);
+    const prefix = item.matched === true ? "✓ " : item.matched === false ? "🔊 " : card.icon !== "🌟" ? `${card.icon} ` : "";
+    span.textContent = prefix + item.word;
+    span.title = "点击单独听这个词的慢速拼读";
+    span.onclick = () => showWordFlashcard(item.word, true);
     els.shadowWordsRow.appendChild(span);
   }
 }
@@ -244,8 +359,8 @@ async function startPeerDemoTheater(advanceRound = false) {
       const ln = lines[i];
       const isPeer = ln.role === "peer";
       els.shadowTitle.textContent = `🎬 先听小伙伴怎么说 (${i + 1}/${lines.length}) · ${ln.speaker}${isPeer ? "（模仿示范）" : ""}`;
-      els.npcReplyEn.textContent = `${ln.speaker}: "${ln.text}"`;
-      els.npcHintCn.textContent = ln.cn || "";
+      setNpcEnglishLine(`${ln.speaker}: "${ln.text}"`);
+      setChineseHint(ln.cn || "");
 
       world.showNpcSpeechBubble(ln.npcId, ln.speaker, ln.text, isPeer);
       world.setNpcEmotion(ln.npcId, ln.emotion || "happy");
@@ -273,8 +388,8 @@ async function startPeerDemoTheater(advanceRound = false) {
     els.shadowTitle.textContent = `🎤 轮到你学着 ${demo.peerName} 说啦！（点击麦克风跟读）`;
     renderShadowWordChips(demo.shadowWords || []);
     els.shadowFeedback.textContent = `💡 ${demo.shadowCn}`;
-    els.npcReplyEn.textContent = `Try saying: "${demo.shadowTarget}"`;
-    els.npcHintCn.textContent = "点击下方「🎤 开口说英语」或手机麦克风跟着说一遍，说完立刻进入自由对话！";
+    setNpcEnglishLine(`Try saying: "${demo.shadowTarget}"`);
+    setChineseHint("🎤 点击红色麦克风跟着说，或直接点击下方图卡短句！");
     renderChoices([demo.shadowTarget, "Hello!"]);
     syncStateToMobile(`🎤 轮到宝贝学着说：${demo.shadowTarget}`, [demo.shadowTarget], demo.shadowTarget);
 
@@ -390,9 +505,10 @@ function selectNpc(npc, autoGreet = false) {
 function renderChoices(choices = []) {
   els.choiceRow.innerHTML = "";
   for (const c of choices) {
+    const icon = pickPhraseIcon(c);
     const btn = document.createElement("button");
     btn.className = "choice-btn";
-    btn.textContent = `💬 ${c}`;
+    btn.textContent = `${icon} ${c}`;
     btn.onclick = () => sendChildTurn(c, "");
     els.choiceRow.appendChild(btn);
   }
@@ -467,11 +583,15 @@ async function sendChildTurn(text = "", gesture = "") {
     });
     const data = await res.json();
 
-    els.npcReplyEn.textContent = data.reply || "Hello!";
-    els.npcHintCn.textContent = data.pronunciationTip
-      ? `${data.pronunciationTip} · ${data.chineseHint || ""}`
-      : data.chineseHint || "";
+    setNpcEnglishLine(data.reply || "Hello!");
+    setChineseHint(
+      data.pronunciationTip
+        ? `${data.pronunciationTip} · ${data.chineseHint || ""}`
+        : data.chineseHint || ""
+    );
     renderChoices(data.choices || []);
+    if (els.tprQuizRow) els.tprQuizRow.style.display = "none";
+    state.tprActive = false;
     world.showNpcSpeechBubble(state.currentNpc.id, state.currentNpc.name, data.reply, false);
 
     if (data.storyProgress && els.storyBadge) {
@@ -932,7 +1052,7 @@ async function init() {
       state.masteredWords.add(word.toLowerCase());
       sfx.playBlockBump();
       showPraise(`顶出问号砖块课本词：${word}！`);
-      speakEnglish(word, 0.76, 1.15);
+      showWordFlashcard(word, true);
       renderHud();
     },
     onCollectWordStar: (word) => {
@@ -940,7 +1060,7 @@ async function init() {
       state.masteredWords.add(word.toLowerCase());
       sfx.playStarFanfare();
       showPraise(`收集到力量星星：${word}！`);
-      speakEnglish(word, 0.76, 1.15);
+      showWordFlashcard(word, true);
       renderHud();
     },
     onWave: (nearNpcId) => {
@@ -985,6 +1105,18 @@ async function init() {
   };
 
   els.demoPlayBtn.onclick = () => startPeerDemoTheater(true);
+  if (els.tprQuizBtn) els.tprQuizBtn.onclick = () => startTprListenFindQuiz();
+  if (els.immersionToggleBtn) {
+    els.immersionToggleBtn.onclick = () => {
+      state.immersionOnlyEn = !state.immersionOnlyEn;
+      els.immersionToggleBtn.textContent = state.immersionOnlyEn ? "🇬🇧 纯英文" : "🌐 双语";
+      if (els.npcHintCn) els.npcHintCn.style.display = state.immersionOnlyEn ? "none" : "block";
+      showPraise(state.immersionOnlyEn ? "已开启纯英文沉浸模式！" : "已切换回双语引导模式！");
+    };
+  }
+  if (els.slowSpeakBtn) {
+    els.slowSpeakBtn.onclick = () => speakEnglish(lastSpokenText || els.npcReplyEn.textContent, 0.64, 1.08);
+  }
   els.shadowReplayBtn.onclick = () => startPeerDemoTheater(false);
   els.shadowSlowBtn.onclick = () => {
     if (state.shadowData?.shadowTarget) {

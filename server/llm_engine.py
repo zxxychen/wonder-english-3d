@@ -846,11 +846,23 @@ def _deterministic_parent_report(
         f"{stats['turns']} 轮英语开口互动，覆盖课本目标词 {len(used)}/{stats['targetWordsTotal']} 个（{stats['coveragePct']}%）。"
     )
 
+    practice_word = missed[0] if missed else (used[0] if used else "apple")
+    bedtime_script = [
+        {"role": "家长", "en": f"Hello {child_name}! Did you see {practice_word} today?", "cn": f"用温和语速问问宝贝今天有没有遇到 {practice_word}"},
+        {"role": "孩子示范", "en": f"Yes! I like {practice_word}!" if level != "L1" else f"Yes! {practice_word.capitalize()}!", "cn": "鼓励孩子边做动作边大声说出来"},
+        {"role": "家长", "en": "Awesome! High five! Good night!", "cn": "击掌夸奖，零压力结束 2 分钟睡前复习"},
+    ]
+
     return {
         "summary": summary,
         "highlights": highlights,
         "gentleTips": gentle_tips,
         "homeActivities": home_activities,
+        "bedtimeScript": bedtime_script,
+        "wordMastery": {
+            "mastered": used,
+            "toExplore": missed,
+        },
         "encouragement": f"{child_name} 表现超级棒！沉浸式多开口就是最好的语感积累，继续加油！",
     }
 
