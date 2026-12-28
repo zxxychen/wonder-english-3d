@@ -790,6 +790,32 @@ button, input, select, textarea {
   font-weight: 900;
 }
 
+/* Word Monster Raid Boss Button & Strip */
+.monster-pill-btn {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.85), rgba(236, 72, 153, 0.85));
+  border-color: rgba(253, 224, 71, 0.65);
+  box-shadow: 0 6px 20px rgba(236, 72, 153, 0.35);
+}
+
+.monster-pill-btn:hover {
+  background: linear-gradient(135deg, #9333ea, #db2777);
+}
+
+.zelda-monster-strip {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(126, 34, 206, 0.36), rgba(219, 39, 119, 0.28));
+  border: 1.5px solid rgba(253, 224, 71, 0.68);
+}
+
+.zelda-monster-strip.active {
+  display: flex;
+}
+
 /* ==================== CLEAN FULL-SCREEN NINTENDO TV HUD ==================== */
 .tv-topbar-minimal {
   position: absolute;
