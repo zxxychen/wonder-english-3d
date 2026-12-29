@@ -486,6 +486,44 @@ export function buildThemeArchitecture(worldGroup, unit) {
     worldGroup.add(saturn);
     animated.orbiters.push({ group: saturn, moon });
     addToonMesh(worldGroup, new THREE.TorusGeometry(2.6, 0.22, 10, 28), toonMat(0x38bdf8, { emissive: 0x38bdf8, emissiveIntensity: 0.85 }), { pos: [10.0, 2.6, -7.2], rot: [0, -0.4, 0] });
+  } else if (theme === "sky") {
+    // Hyrule Great Sky Island (Tears of the Kingdom Golden Temple Gazebo + Giant 7-Band Rainbow Arch + Floating Sky Crystals!)
+    const gazebo = new THREE.Group();
+    gazebo.position.set(-4.8, 0, -7.6);
+    const marble = toonMat(0xfef9c3, { roughness: 0.52 });
+    const gold = toonMat(0xfacc15, { roughness: 0.3, metalness: 0.38 });
+    addToonMesh(gazebo, new THREE.CylinderGeometry(3.2, 3.5, 0.42, 8), marble, { pos: [0, 0.21, 0] });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      addToonMesh(gazebo, new THREE.CylinderGeometry(0.18, 0.22, 3.4, 10), marble, { pos: [Math.cos(a) * 2.5, 1.9, Math.sin(a) * 2.5] });
+      addToonMesh(gazebo, new THREE.BoxGeometry(0.45, 0.22, 0.45), gold, { pos: [Math.cos(a) * 2.5, 3.65, Math.sin(a) * 2.5] });
+    }
+    addToonMesh(gazebo, new THREE.ConeGeometry(3.6, 1.85, 8), gold, { pos: [0, 4.65, 0] });
+    addToonMesh(gazebo, new THREE.OctahedronGeometry(0.65, 0), toonMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.85 }), { pos: [0, 6.2, 0], castShadow: false });
+    worldGroup.add(gazebo);
+
+    // Giant 7-Band 3D Rainbow Arch soaring over the Sky Island Creek!
+    const rainbowCols = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x38bdf8, 0x6366f1, 0xa855f7];
+    const rb = new THREE.Group();
+    rb.position.set(3.8, 0.2, -11.5);
+    rainbowCols.forEach((col, i) => {
+      addToonMesh(rb, new THREE.TorusGeometry(11.2 - i * 0.36, 0.2, 8, 40, Math.PI), toonMat(col, { emissive: col, emissiveIntensity: 0.16 }), { castShadow: false });
+    });
+    worldGroup.add(rb);
+
+    // Floating Golden Zonai Sky Islands hovering gently in the upper horizon!
+    for (const [ix, iy, iz, rad] of [[-14.5, 9.5, -14.0, 2.8], [16.5, 11.0, -15.5, 3.2], [2.5, 13.5, -22.0, 3.5]]) {
+      const isl = new THREE.Group();
+      isl.position.set(ix, iy, iz);
+      addToonMesh(isl, new THREE.CylinderGeometry(rad, rad * 0.35, 2.2, 7), toonMat(0x94a3b8, { flatShading: true }), { pos: [0, -1.1, 0] });
+      addToonMesh(isl, new THREE.CylinderGeometry(rad * 1.05, rad, 0.45, 7), toonMat(0xf59e0b), { pos: [0, 0.15, 0] });
+      worldGroup.add(isl);
+      animated.creatures.push({
+        update: (t) => {
+          isl.position.y = iy + Math.sin(t * 0.9 + ix) * 0.55;
+        },
+      });
+    }
   } else {
     // Home / Park: Half-Timbered Hateno Cottage + Rainbow Arch + Wishing Well + Campfire!
     const cottage = createStorybookCottage(-6.2, -8.8, 0.18);

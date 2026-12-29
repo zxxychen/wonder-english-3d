@@ -24,6 +24,7 @@ from server.llm_engine import (
     test_llm_connection,
 )
 from server.storage import Storage
+from server.tts_engine import HAS_EDGE_TTS, synthesize_speech_mp3
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
@@ -311,6 +312,7 @@ class WonderEnglishServer:
                     "httpUrl": f"http://localhost:{self.http_port}",
                     "httpsLanUrl": f"https://{self.lan_ip}:{self.https_port}",
                     "levels": LEVEL_PROFILES,
+                    "neuralTtsEnabled": HAS_EDGE_TTS,
                 }
             )
 
@@ -400,6 +402,18 @@ class WonderEnglishServer:
             unit_id = path.split("/api/textbooks/", 1)[1].strip("/")
             ok = self.storage.delete_textbook(unit_id)
             return self._json_resp({"ok": ok}, "200 OK" if ok else "400 Bad Request")
+
+        if path == "/api/tts" and method == "POST":
+            data = json.loads(body.decode("utf-8") or "{}")
+            mp3_bytes = await synthesize_speech_mp3(
+                text=str(data.get("text") or ""),
+                cache_dir=self.data_dir / "tts_cache",
+                role=str(data.get("role") or "default"),
+                rate=float(data.get("rate") or 0.85),
+            )
+            if not mp3_bytes:
+                return self._json_resp({"ok": False}, "200 OK")
+            return "200 OK", "audio/mpeg", mp3_bytes
 
         if path == "/api/npc/demo" and method == "POST":
             data = json.loads(body.decode("utf-8") or "{}")

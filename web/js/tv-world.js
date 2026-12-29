@@ -133,6 +133,8 @@ export class WonderWorld3D {
     // Zelda Hyrule Open-World Interactive Systems
     this.zeldaChests = [];
     this.koroks = [];
+    this.windGeysers = [];
+    this.skyRings = [];
     this.cookingStation = null;
     this.sheikahShrine = null;
     this.stamina = 1.0;
@@ -663,6 +665,56 @@ export class WonderWorld3D {
       this.worldGroup.add(kg);
       this.koroks.push({ id: `korok-${i}`, word: ks.word, hint: ks.hint, group: kg, ring, spirit, propLeaf, x: ks.x, y: gy, z: ks.z, found: false, popTimer: 0 });
     }
+
+    // 5. Zelda Updraft Wind Geysers & Floating Sky-Word Paraglider Rings (cleanly separated from Koroks!)
+    const isSky = unit.theme === "sky";
+    const geyserCoords = isSky
+      ? [[-10.4, 5.2], [8.5, 2.5], [1.5, -6.5]]
+      : [[-10.2, 5.4], [10.4, 5.2]];
+    for (const [gx, gz] of geyserCoords) {
+      const gy = Math.max(0, getTerrainHeight(gx, gz, isSpace));
+      const gg = new THREE.Group();
+      gg.position.set(gx, gy, gz);
+      addToonMesh(gg, new THREE.CylinderGeometry(1.05, 1.32, 0.34, 12), toonMat(0x94a3b8, { flatShading: true }), { pos: [0, 0.17, 0] });
+      const swirlRings = [];
+      for (let k = 0; k < 4; k++) {
+        const sr = new THREE.Mesh(
+          new THREE.TorusGeometry(0.65 + k * 0.14, 0.06, 6, 20),
+          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.72 })
+        );
+        sr.rotation.x = Math.PI / 2;
+        sr.position.y = 0.6 + k * 1.3;
+        gg.add(sr);
+        swirlRings.push({ mesh: sr, phase: k * 0.25 });
+      }
+      const gLabel = createTextSprite("🌬️ 上升气流", "#e0f2fe", "#0369a1", 34);
+      gLabel.position.set(0, 2.2, 0);
+      gLabel.scale.set(1.5, 0.4, 1);
+      gg.add(gLabel);
+      this.worldGroup.add(gg);
+      this.windGeysers.push({ group: gg, swirlRings, x: gx, y: gy, z: gz, cooldown: 0 });
+    }
+
+    const skyRingCoords = isSky
+      ? [[-3.5, 6.2, 1.5], [4.5, 6.8, -1.5], [9.5, 6.4, -3.5]]
+      : [[-4.5, 5.6, 2.2], [5.5, 5.8, 1.8]];
+    skyRingCoords.forEach(([rx, ry, rz], idx) => {
+      const w = words[idx % words.length] || "fly";
+      const rg = new THREE.Group();
+      rg.position.set(rx, ry, rz);
+      const torus = addToonMesh(
+        rg,
+        new THREE.TorusGeometry(1.45, 0.12, 8, 28),
+        toonMat(0xfacc15, { emissive: 0xf59e0b, emissiveIntensity: 0.55 }),
+        { castShadow: false }
+      );
+      const lbl = createTextSprite(`🪽 ${w}`, "#fef9c3", "#854d0e", 42);
+      lbl.position.set(0, 1.9, 0);
+      lbl.scale.set(1.6, 0.44, 1);
+      rg.add(lbl);
+      this.worldGroup.add(rg);
+      this.skyRings.push({ word: w, group: rg, torus, x: rx, y: ry, z: rz, collected: false });
+    });
   }
 
   setTricksterEnabled(enabled) {
@@ -1017,10 +1069,15 @@ export class WonderWorld3D {
     this.nearTrickster = false;
     this.zeldaChests = [];
     this.koroks = [];
+    this.windGeysers = [];
+    this.skyRings = [];
     this.cookingStation = null;
     this.sheikahShrine = null;
     this.gliding = false;
     this.stamina = 1.0;
+    this.ridingHorse = false;
+    if (this.mountHorse) this.mountHorse.group.visible = false;
+    if (this.player?.glbRig) this.player.glbRig.group.position.y = 0;
     this.clearTricksterBubble();
     this.endDemoFocus();
 
@@ -1908,6 +1965,38 @@ export class WonderWorld3D {
       if (kr.found) {
         kr.propLeaf.rotation.y += dt * 12;
         kr.spirit.position.y = Math.abs(Math.sin(t * 4.5)) * 0.18;
+      }
+    }
+
+    // 4d. Zelda Updraft Wind Geysers (Auto-Launch + Paraglider!) & Floating Sky-Word Rings!
+    for (const wg of this.windGeysers) {
+      if (wg.cooldown > 0) wg.cooldown -= dt;
+      for (const sr of wg.swirlRings) {
+        const cyc = (t * 0.9 + sr.phase) % 1;
+        sr.mesh.position.y = 0.4 + cyc * 5.2;
+        sr.mesh.rotation.z = t * 3.5;
+        sr.mesh.material.opacity = (1 - cyc) * 0.78;
+      }
+      if (wg.cooldown <= 0 && Math.hypot(wg.x - px, wg.z - pz) < 1.55) {
+        wg.cooldown = 1.6;
+        if (this.ridingHorse) this.toggleHorseMount();
+        this.stamina = 1.0;
+        this.playerState.vy = 11.8;
+        this.gliding = true;
+        this._spawnDust(px, this.playerState.y + 0.5, pz, 8);
+        if (this.callbacks.onUpdraftBoost) this.callbacks.onUpdraftBoost();
+      }
+    }
+    for (const sr of this.skyRings) {
+      if (sr.collected) continue;
+      sr.torus.rotation.y = t * 1.4;
+      sr.group.position.y = sr.y + Math.sin(t * 2.2 + sr.x) * 0.25;
+      if (Math.hypot(sr.x - px, sr.z - pz) < 1.9 && Math.abs(sr.y - (this.playerState.y + 1.2)) < 2.2) {
+        sr.collected = true;
+        sr.group.visible = false;
+        this.spawnConfetti(sr.x, sr.y, sr.z);
+        this.spawnJoyParticles(sr.x, sr.y + 0.6, sr.z, "🪽");
+        if (this.callbacks.onPassSkyRing) this.callbacks.onPassSkyRing(sr.word);
       }
     }
 

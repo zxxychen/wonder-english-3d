@@ -289,6 +289,7 @@ function createInstancedGrass(count = 1650) {
 
 export function buildOpenWorldTerrain(worldGroup, unit) {
   const isSpace = unit.theme === "space";
+  const isSky = unit.theme === "sky";
   const anim = {
     waterTex: null,
     fallTex: null,
@@ -318,10 +319,10 @@ export function buildOpenWorldTerrain(worldGroup, unit) {
   const pos = terrainGeo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
 
-  const cGrass = new THREE.Color(isSpace ? "#312e81" : "#44a84c");
-  const cSunHill = new THREE.Color(isSpace ? "#4f46e5" : "#67c155");
-  const cSand = new THREE.Color(isSpace ? "#1e1b4b" : "#dfb978");
-  const cRock = new THREE.Color(isSpace ? "#6366f1" : "#6b8262");
+  const cGrass = new THREE.Color(isSpace ? "#312e81" : isSky ? "#d9b44a" : "#44a84c");
+  const cSunHill = new THREE.Color(isSpace ? "#4f46e5" : isSky ? "#f6d365" : "#67c155");
+  const cSand = new THREE.Color(isSpace ? "#1e1b4b" : isSky ? "#bae6fd" : "#dfb978");
+  const cRock = new THREE.Color(isSpace ? "#6366f1" : isSky ? "#fef3c7" : "#6b8262");
   const tmpColor = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -439,6 +440,23 @@ export function buildOpenWorldTerrain(worldGroup, unit) {
   westPlaza.receiveShadow = true;
   worldGroup.add(westPlaza);
   addToonMesh(worldGroup, new THREE.TorusGeometry(6.55, 0.16, 6, 36), rimMat, { pos: [-4.2, 0.08, -4.5], rot: [Math.PI / 2, 0, 0] });
+
+  // Tears of the Kingdom Floating Sky Island Cloud Sea Ring!
+  if (isSky) {
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, emissive: 0xe0f2fe, emissiveIntensity: 0.14 });
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const rad = 26 + (i % 3) * 6;
+      const cg = new THREE.Group();
+      cg.position.set(Math.cos(a) * rad, 3.2 + (i % 4) * 1.4, Math.sin(a) * rad);
+      for (const [ox, oy, oz, r] of [[0, 0, 0, 3.2], [2.4, -0.3, 0.4, 2.3], [-2.2, -0.2, -0.3, 2.2]]) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
+        m.position.set(ox, oy, oz);
+        cg.add(m);
+      }
+      worldGroup.add(cg);
+    }
+  }
 
   // Floating Golden Pollen / Starfield Motes
   const moteGeo = new THREE.BufferGeometry();

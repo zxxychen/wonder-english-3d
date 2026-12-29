@@ -5,8 +5,9 @@ __pycache__/
 .venv/
 venv/
 
-# Local runtime secrets, self-signed TLS private keys & user data
+# Local runtime secrets, self-signed TLS private keys, TTS audio cache & user data
 data/certs/
+data/tts_cache/
 data/config.json
 data/sessions.json
 

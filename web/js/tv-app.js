@@ -334,6 +334,16 @@ function getThemeTricksterProfile() {
       questAlert: "✨ 剧情解锁：北侧陨石坑的星际小法师藏起了能量星！点击前往用英语解锁 →",
     };
   }
+  if (th === "sky") {
+    return {
+      name: "云端调皮小风灵",
+      enName: "Cloud Trickster",
+      intro: "Woosh! I am Cloud Trickster! Say the sky word to bounce the wind bubble!",
+      l2Tpl: (w) => `Look at the ${w} in the sky!`,
+      l3Tpl: (w) => `I love gliding near the bright ${w} today!`,
+      questAlert: "✨ 剧情解锁：北崖云端的调皮风灵借走了彩虹星！点击前往用英语感化它 →",
+    };
+  }
   return {
     name: "贪吃小骷髅·水果大盗",
     enName: "Cheeky Skelly",
@@ -421,6 +431,7 @@ function enterTricksterEncounter() {
   if (state.tricksterEncounter.active) return;
 
   exitShadowMode();
+  closeZeldaPanels();
   if (els.tprQuizRow) els.tprQuizRow.style.display = "none";
   if (els.questAlertPill) els.questAlertPill.style.display = "none";
   state.tprActive = false;
@@ -718,45 +729,127 @@ function answerShrineTrial(spoken) {
   return true;
 }
 
-function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null) {
-  return new Promise((resolve) => {
+let currentAudioEl = null;
+const ttsBlobUrlCache = new Map();
+
+function resolveNpcVoiceRole(speakingNpcId, explicitRole = "") {
+  if (explicitRole) return explicitRole;
+  if (speakingNpcId && state.currentUnit?.npcs) {
+    const npc = state.currentUnit.npcs.find((n) => n.id === speakingNpcId);
+    if (npc?.species) return npc.species;
+  }
+  if (state.currentNpc?.species) return state.currentNpc.species;
+  return "default";
+}
+
+function speakBrowserFallback(text, rate, pitch, stopLipSync, resolve) {
+  if (!text || !("speechSynthesis" in window)) {
+    setTimeout(() => { stopLipSync(); resolve(); }, 1300);
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = "en-US";
+  utter.rate = rate;
+  utter.pitch = pitch;
+  const voices = window.speechSynthesis.getVoices();
+  const preferred =
+    voices.find((v) => /en-US/i.test(v.lang) && /Samantha|Aria|Jenny|Google US English/i.test(v.name)) ||
+    voices.find((v) => /en/i.test(v.lang));
+  if (preferred) utter.voice = preferred;
+  let settled = false;
+  const done = () => {
+    if (!settled) {
+      settled = true;
+      stopLipSync();
+      resolve();
+    }
+  };
+  utter.onend = () => setTimeout(done, 380);
+  utter.onerror = done;
+  setTimeout(done, Math.max(2200, text.length * 115));
+  window.speechSynthesis.speak(utter);
+}
+
+function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null, voiceRole = "") {
+  return new Promise(async (resolve) => {
     if (speakingNpcId && world) world.setNpcTalking(speakingNpcId, true);
     const stopLipSync = () => {
       if (speakingNpcId && world) world.setNpcTalking(speakingNpcId, false);
     };
-    if (!text || !("speechSynthesis" in window)) {
-      setTimeout(() => { stopLipSync(); resolve(); }, 1400);
+    const clean = (text || "").trim();
+    if (!clean) {
+      stopLipSync();
+      resolve();
       return;
     }
-    lastSpokenText = text;
+    lastSpokenText = clean;
     lastTtsRate = rate;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = "en-US";
-    utter.rate = rate;
-    utter.pitch = pitch;
-    const voices = window.speechSynthesis.getVoices();
-    const preferred =
-      voices.find((v) => /en-US/i.test(v.lang) && /Samantha|Aria|Jenny|Google US English/i.test(v.name)) ||
-      voices.find((v) => /en/i.test(v.lang));
-    if (preferred) utter.voice = preferred;
-    let settled = false;
-    const done = () => {
-      if (!settled) {
-        settled = true;
-        stopLipSync();
-        resolve();
-      }
-    };
-    utter.onend = () => setTimeout(done, 420);
-    utter.onerror = done;
-    setTimeout(done, Math.max(2200, text.length * 115));
-    window.speechSynthesis.speak(utter);
+
+    if (currentAudioEl) {
+      try { currentAudioEl.pause(); } catch {}
+      currentAudioEl = null;
+    }
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+
+    // Primary: Microsoft Edge Neural Studio Cartoon Voice via /api/tts (with local MP3 cache!)
+    if (state.info?.neuralTtsEnabled) {
+      const role = resolveNpcVoiceRole(speakingNpcId, voiceRole);
+      const cacheKey = `${role}|${rate.toFixed(2)}|${clean}`;
+      try {
+        let blobUrl = ttsBlobUrlCache.get(cacheKey);
+        if (!blobUrl) {
+          const resp = await fetch("/api/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: clean, role, rate }),
+          });
+          const ctype = resp.headers.get("content-type") || "";
+          if (resp.ok && ctype.includes("audio/")) {
+            const blob = await resp.blob();
+            blobUrl = URL.createObjectURL(blob);
+            ttsBlobUrlCache.set(cacheKey, blobUrl);
+          }
+        }
+        if (blobUrl) {
+          const audio = new Audio(blobUrl);
+          currentAudioEl = audio;
+          let settled = false;
+          const finish = () => {
+            if (!settled) {
+              settled = true;
+              stopLipSync();
+              resolve();
+            }
+          };
+          audio.onended = () => setTimeout(finish, 320);
+          audio.onerror = () => {
+            if (!settled) {
+              settled = true;
+              speakBrowserFallback(clean, rate, pitch, stopLipSync, resolve);
+            }
+          };
+          const playPromise = audio.play();
+          if (playPromise) {
+            playPromise.catch(() => {
+              if (!settled) {
+                settled = true;
+                speakBrowserFallback(clean, rate, pitch, stopLipSync, resolve);
+              }
+            });
+          }
+          setTimeout(finish, Math.max(3000, clean.length * 130));
+          return;
+        }
+      } catch {}
+    }
+
+    speakBrowserFallback(clean, rate, pitch, stopLipSync, resolve);
   });
 }
 
-function speakEnglish(text, rate = 0.82, pitch = 1.08, speakingNpcId = null) {
-  speakEnglishAsync(text, rate, pitch, speakingNpcId);
+function speakEnglish(text, rate = 0.82, pitch = 1.08, speakingNpcId = null, voiceRole = "") {
+  speakEnglishAsync(text, rate, pitch, speakingNpcId, voiceRole);
 }
 
 function nowHHMM() {
@@ -1610,6 +1703,18 @@ async function init() {
     onParagliderOpen: () => {
       sfx.playParagliderOpen();
       showPraise("🪂 展开海拉鲁滑翔伞！滑翔探索村落吧~");
+    },
+    onUpdraftBoost: () => {
+      sfx.playParagliderOpen();
+      showPraise("🌬️ 乘着海拉鲁上升气流飞起来啦！去穿越空中单词环吧~");
+    },
+    onPassSkyRing: (word) => {
+      state.collectedStars += 3;
+      state.masteredWords.add(word.toLowerCase());
+      sfx.playStarFanfare();
+      showWordFlashcard(word, true);
+      showPraise(`🪽 滑翔穿过天空单词环：${word} (+3💎)`);
+      renderHud();
     },
     onStaminaChange: (stamina, mode) => {
       if (!els.staminaWrap || !els.staminaArc) return;
