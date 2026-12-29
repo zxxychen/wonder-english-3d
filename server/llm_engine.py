@@ -75,21 +75,48 @@ def _pluralize(word: str) -> str:
     return w + "s"
 
 
+# Common Web Speech ASR child-voice phonetic misrecognitions -> clean target word forgiveness!
+CHILD_ASR_PHONETIC_MAP: Dict[str, List[str]] = {
+    "apple": ["ap pull", "appo", "able", "april"],
+    "banana": ["ba nana", "nana", "bananas"],
+    "strawberry": ["straw berry", "star berry", "stawberry"],
+    "orange": ["or ange", "oringe", "arrange"],
+    "panda": ["pen da", "pander", "banda"],
+    "elephant": ["el a fant", "elefant", "ele phone"],
+    "giraffe": ["gi raff", "juraff", "draft"],
+    "dinosaur": ["dino saw", "di no", "dinosour"],
+    "volcano": ["vol cano", "ball cano"],
+    "rainbow": ["rain bow", "ring bow"],
+    "please": ["pleas", "police", "peas"],
+    "thank you": ["tank you", "sank you", "thanks"],
+}
+
+
 def match_target_words(text: str, target_words: List[str]) -> List[str]:
-    """Detect textbook target words spoken by the child (handles simple plurals)."""
+    """Detect textbook target words spoken by the child (handles plurals & child-voice ASR forgiveness)."""
     lowered = re.sub(r"[^a-zA-Z0-9\s']", " ", (text or "").lower())
+    tokens = [t for t in lowered.split() if t]
     matched: List[str] = []
     for word in target_words:
         w = word.strip().lower()
         if not w:
             continue
         if " " in w:
-            if w in lowered:
+            aliases = [w] + CHILD_ASR_PHONETIC_MAP.get(w, [])
+            if any(a in lowered for a in aliases):
                 matched.append(word)
         else:
             stem = w[:-1] + "ies" if w.endswith("y") else w + "e?s"
             pattern = rf"\b(?:{re.escape(w)}|{stem})\b"
             if re.search(pattern, lowered):
+                matched.append(word)
+                continue
+            # Check child-voice phonetic aliases or close fuzzy ratio (>= 0.8)
+            aliases = CHILD_ASR_PHONETIC_MAP.get(w, [])
+            if any(a in lowered for a in aliases):
+                matched.append(word)
+                continue
+            if len(w) >= 5 and any(difflib.SequenceMatcher(None, tok, w).ratio() >= 0.8 for tok in tokens):
                 matched.append(word)
     return matched
 
@@ -322,20 +349,51 @@ def _demo_npc_reply(
             "matchedWords": matched,
         }
 
-    # 3. Mini-Game / Play / Story Request!
-    if any(k in lowered for k in ("game", "play", "riddle", "story", "fun")):
+    # 3. Mini-Game / Play / Riddle / Weather Magic Request!
+    if any(k in lowered for k in ("rain", "rainy", "snow", "snowy", "sakura", "sunny", "sunset", "night")):
+        wx = (
+            "rain" if "rain" in lowered
+            else "snow" if "snow" in lowered
+            else "sakura" if "sakura" in lowered
+            else "sunset" if "sunset" in lowered
+            else "night" if "night" in lowered
+            else "sunny"
+        )
         reply = _pick_by_level(
             level,
-            f"Yes, color game! Red or yellow?",
-            f"Yay, let's play a guessing game! What is yellow and yummy? {next_word.capitalize()} or banana?",
-            f"Ooh, I love mini-games! Let's play 'I Spy': I spy something bright and fun near our {next_word}. Can you guess a color or tell me what you see?",
+            f"Magic! Look, {wx} sky!",
+            f"Whoa, weather magic! Look at the {wx} sky! Do you like it?",
+            f"Amazing weather magic! You changed Hyrule's sky to {wx}! What should we do in this {wx} weather?",
         )
         return {
             "reply": reply,
-            "chineseHint": "开启英语互动小游戏啦！猜一个颜色或说出你看到的物品吧~",
-            "choices": ["Yellow!", "Red apple!", f"I see {next_word}!"],
+            "chineseHint": f"✨ 英语天气魔法生效！3D 天空已切换成 {wx}，快观察周围变化吧~",
+            "choices": ["It is sunny!", "Make it rain!", "Make it snow!"],
             "emotion": "cheer",
-            "praise": "开启趣味小游戏！",
+            "praise": f"天气魔法：{wx}！",
+            "matchedWords": matched,
+            "worldEffect": wx,
+        }
+
+    if any(k in lowered for k in ("game", "play", "riddle", "story", "fun")):
+        riddles = [
+            ("What fruit is yellow and monkeys love it?", "Banana!", "猜谜小游戏：什么水果黄黄的、小猴子最爱吃？"),
+            ("What animal is black and white and loves bamboo?", "Panda!", "猜谜小游戏：什么动物黑白相间、最爱吃竹子？"),
+            ("What appears in the sky with seven colors after rain?", "Rainbow!", "猜谜小游戏：雨后天上出现七种颜色的是什么？"),
+        ]
+        r_q, r_ans, r_cn = riddles[turn_idx % len(riddles)]
+        reply = _pick_by_level(
+            level,
+            f"Yes, riddle time! Yellow fruit? {next_word.capitalize()} or banana?",
+            f"Yay, riddle game! {r_q}",
+            f"Ooh, I love Hyrule riddles! Here is one for you: {r_q}",
+        )
+        return {
+            "reply": reply,
+            "chineseHint": r_cn,
+            "choices": [r_ans, "Red apple!", f"I see {next_word}!"],
+            "emotion": "cheer",
+            "praise": "开启海拉鲁猜谜！",
             "matchedWords": matched,
         }
 
@@ -736,6 +794,22 @@ async def chat_with_npc(
         result = _demo_npc_reply(unit, npc, level, child_text, gesture, history)
         engine_used = "demo"
 
+    # Detect live 3D weather / time-of-day magic directives from child speech!
+    low_child = (child_text or "").lower()
+    inferred_effect = ""
+    if "rain" in low_child:
+        inferred_effect = "rain"
+    elif "snow" in low_child:
+        inferred_effect = "snow"
+    elif "sakura" in low_child or "flower" in low_child:
+        inferred_effect = "sakura"
+    elif "sunny" in low_child or "sun" in low_child:
+        inferred_effect = "sunny"
+    elif "sunset" in low_child:
+        inferred_effect = "sunset"
+    elif "night" in low_child or "star" in low_child:
+        inferred_effect = "night"
+
     enforced_reply, audit = audit_npc_reply(result["reply"], level)
     result["reply"] = enforced_reply
     result["audit"] = audit
@@ -743,6 +817,8 @@ async def chat_with_npc(
     result["ttsRate"] = profile["ttsRate"]
     result["ttsPitch"] = profile["ttsPitch"]
     result["storyProgress"] = story_progress
+    if result.get("worldEffect") or inferred_effect:
+        result["worldEffect"] = result.get("worldEffect") or inferred_effect
     if pronunciation_tip:
         result["pronunciationTip"] = pronunciation_tip
     if error_note:
@@ -1073,14 +1149,18 @@ async def generate_npc_demo_dialogue(
     child_name: str,
     llm_config: Dict[str, Any],
     round_idx: int = 0,
+    review_words: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    """Generate a level-matched 2-NPC model dialogue so the child listens first and then shadows/imitates."""
+    """Generate a level-matched 2-NPC model dialogue (with Spaced-Repetition review word prioritization!)."""
     profile = get_level_profile(level)
     npcs = unit.get("npcs") or []
     lead = npcs[0] if len(npcs) >= 1 else {"id": "npc-1", "name": "Chef Coco", "cnRole": "主 NPC"}
     peer = npcs[1] if len(npcs) >= 2 else {"id": "npc-2", "name": "Momo Bunny", "cnRole": "示范小伙伴"}
 
-    words = unit.get("targetWords") or ["apple", "banana", "please", "thank you"]
+    base_words = unit.get("targetWords") or ["apple", "banana", "please", "thank you"]
+    # Prioritize yesterday's missed review words first for gentle spaced repetition!
+    prioritized = [w for w in (review_words or []) if w in base_words]
+    words = prioritized + [w for w in base_words if w not in prioritized]
     sents = unit.get("targetSentences") or ["Hello! I like apples."]
     theme = unit.get("theme", "market")
     w0 = words[round_idx % len(words)]

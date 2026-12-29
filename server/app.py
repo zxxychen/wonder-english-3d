@@ -9,6 +9,7 @@ import json
 import mimetypes
 import ssl
 import struct
+import time
 import urllib.parse
 from pathlib import Path
 from typing import Any, Dict, Optional, Set, Tuple
@@ -159,6 +160,7 @@ class RoomHub:
 class WonderEnglishServer:
     def __init__(self, root_dir: Path, http_port: int = 8080, https_port: int = 8443) -> None:
         self.root_dir = root_dir
+        self.started_at = time.time()
         self.web_dir = root_dir / "web"
         self.data_dir = root_dir / "data"
         self.http_port = http_port
@@ -303,6 +305,21 @@ class WonderEnglishServer:
             return "204 No Content", "text/plain", b""
 
         # --- REST API ---
+        if path == "/api/health" and method == "GET":
+            models_dir = self.web_dir / "models"
+            model_files = list(models_dir.rglob("*.glb")) + list(models_dir.rglob("*.gltf")) if models_dir.exists() else []
+            return self._json_resp(
+                {
+                    "ok": True,
+                    "uptimeSec": round(time.time() - self.started_at, 1),
+                    "neuralTtsEnabled": HAS_EDGE_TTS,
+                    "worldsCount": len(self.storage.list_textbooks()),
+                    "childrenCount": len(self.storage.list_children()),
+                    "localModelsCount": len(model_files),
+                    "activeRooms": len(self.hub.rooms),
+                }
+            )
+
         if path == "/api/info" and method == "GET":
             return self._json_resp(
                 {
@@ -423,12 +440,14 @@ class WonderEnglishServer:
             if not unit:
                 return self._json_resp({"error": "No textbook unit available"}, "404 Not Found")
             level = data.get("level") or child.get("level") or cfg.get("level", "L1")
+            review_words = self.storage.get_child_review_words(child.get("id", ""), unit.get("id", ""))
             res = await generate_npc_demo_dialogue(
                 unit=unit,
                 level=level,
                 child_name=child.get("childName") or cfg.get("childName", "Friend"),
                 llm_config=cfg.get("llm", {}),
                 round_idx=int(data.get("roundIdx") or 0),
+                review_words=review_words,
             )
             return self._json_resp(res)
 

@@ -38,9 +38,14 @@
       <div class="grid-2">
         <div class="card">
           <h3>📥 家长月度教材定制需求池</h3>
-          <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:10px;">
             点击「AI 生成 3D 场景包草稿」后，顾问只需 10 分钟审核微调即可一键热推送到对应孩子的电视大屏（无需发版审核）。
           </p>
+          <div id="req-filter-bar" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+            <button type="button" class="btn btn-primary btn-sm req-filter-btn" data-filter="all">全部需求</button>
+            <button type="button" class="btn btn-ghost btn-sm req-filter-btn" data-filter="pending">⏳ 待定制 / 草稿</button>
+            <button type="button" class="btn btn-ghost btn-sm req-filter-btn" data-filter="published">✅ 已发布上线</button>
+          </div>
           <div id="requests-list">加载中...</div>
         </div>
 
@@ -64,13 +69,15 @@
               <div class="form-group">
                 <label>3D 积木世界主题</label>
                 <select class="form-control" id="pub-theme">
-                  <option value="dino">🦖 恐龙探险谷 (Dino Valley)</option>
+                  <option value="sky">☁️ 天空神殿岛 (Sky Island)</option>
+                  <option value="dino">🦖 恐龙火山谷 (Dino Volcano)</option>
                   <option value="space">🚀 马里奥银河太空 (Space Galaxy)</option>
                   <option value="market">🍎 阳光水果集市 (Fruit Market)</option>
                   <option value="zoo">🐼 快乐动物园 (Happy Zoo)</option>
                   <option value="home">🏡 蘑菇童话小屋 (Cozy Home)</option>
                   <option value="park">🌈 海拉鲁阳光草坪 (Sunny Park)</option>
                 </select>
+                <div id="pub-theme-preview" style="font-size:12px;color:#0f766e;font-weight:700;margin-top:4px;">🏔️ 含古代神庙、烹饪锅、骑马草原与动态天气</div>
               </div>
               <div class="form-group">
                 <label>主 NPC 英文名</label>
@@ -82,7 +89,10 @@
               <input class="form-control" id="pub-npc-glb" placeholder="例如：/models/dino_guide.glb 或 CDN URL" />
             </div>
             <div class="form-group">
-              <label>本月课本目标词（逗号分隔，自动生成马里奥问号砖块与力量星）</label>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                <label style="margin:0;">本月课本目标词（逗号分隔，自动生成宝箱、问号砖块与天空环）</label>
+                <button type="button" id="clean-words-btn" class="btn btn-ghost btn-sm" style="padding:3px 9px;font-size:12px;">✨ 一键整理去重词表</button>
+              </div>
               <input class="form-control" id="pub-words" required />
             </div>
             <div class="form-group">

@@ -8,7 +8,7 @@
 import { WonderWorld3D } from "./tv-world.js";
 import { renderQrSvg } from "./qrcode-min.js";
 import { sfx } from "./sound-fx.js";
-import { buildTprChallenge, lookupWordCard, pickPhraseIcon } from "./pedagogy.js";
+import { buildSpellingChallenge, buildTprChallenge, lookupWordCard, pickPhraseIcon } from "./pedagogy.js";
 import { createPoseEngine } from "./pose-engine.js";
 
 const state = {
@@ -49,8 +49,10 @@ const state = {
   shadowData: null,
   // Child Pedagogy & Immersion state
   immersionOnlyEn: false,
+  ttsSpeedScale: 1.0,
   tprRoundIdx: 0,
   tprActive: false,
+  spelling: { active: false, roundIdx: 0, word: "", typed: "", card: null },
   // North Clearing KayKit Trickster Encounter (Story Climax + Free Exploration + Zero-Violence Befriending!)
   tricksterEnabled: true,
   tricksterQuestUnlocked: false,
@@ -96,6 +98,16 @@ const els = {
   shrineCloseBtn: document.getElementById("shrine-close-btn"),
   shrinePrompt: document.getElementById("shrine-prompt"),
   shrineOptionsRow: document.getElementById("shrine-options-row"),
+  spellingBanner: document.getElementById("spelling-banner"),
+  spellingTitle: document.getElementById("spelling-title"),
+  spellingProgress: document.getElementById("spelling-progress"),
+  spellingTilesRow: document.getElementById("spelling-tiles-row"),
+  spellingHearBtn: document.getElementById("spelling-hear-btn"),
+  spellingCloseBtn: document.getElementById("spelling-close-btn"),
+  weatherCycleBtn: document.getElementById("weather-cycle-btn"),
+  spellingBtn: document.getElementById("spelling-btn"),
+  fairyHintBtn: document.getElementById("fairy-hint-btn"),
+  ttsSpeedBtn: document.getElementById("tts-speed-btn"),
   stickerBar: document.getElementById("sticker-bar"),
   eyeCareTimer: document.getElementById("eyecare-timer"),
   eyeCareModal: document.getElementById("eyecare-modal"),
@@ -531,8 +543,82 @@ function respondToTricksterBubble(spokenText) {
 function closeZeldaPanels() {
   state.cookPot.active = false;
   state.shrineTrial.active = false;
+  state.spelling.active = false;
   els.cookBanner?.classList.remove("active");
   els.shrineBanner?.classList.remove("active");
+  els.spellingBanner?.classList.remove("active");
+}
+
+function startSpellingMiniGame() {
+  if (!state.currentUnit || !els.spellingBanner) return;
+  exitShadowMode();
+  if (state.tricksterEncounter.active) exitTricksterEncounter(false);
+  closeZeldaPanels();
+  const ch = buildSpellingChallenge(state.currentUnit, state.spelling.roundIdx++);
+  state.spelling = { active: true, roundIdx: state.spelling.roundIdx, word: ch.word, typed: "", card: ch.card };
+  els.spellingBanner.classList.add("active");
+  if (els.spellingTitle) els.spellingTitle.textContent = `🔤 字母拼词挑战 · ${ch.card.icon} ${ch.card.cn || ""}`;
+  renderSpellingTiles(ch.letters);
+  speakEnglish(ch.word, 0.72 * state.ttsSpeedScale, 1.12, null, "peer");
+}
+
+function renderSpellingTiles(letters) {
+  const sp = state.spelling;
+  if (els.spellingProgress) {
+    const slots = sp.word.split("").map((c, idx) => (idx < sp.typed.length ? sp.typed[idx].toUpperCase() : "_"));
+    els.spellingProgress.textContent = slots.join(" ");
+  }
+  if (!els.spellingTilesRow) return;
+  els.spellingTilesRow.innerHTML = "";
+  for (const tile of letters) {
+    const b = document.createElement("button");
+    b.className = "choice-btn";
+    b.style.fontSize = "17px";
+    b.style.padding = "7px 14px";
+    b.textContent = tile.ch.toUpperCase();
+    b.onclick = () => {
+      const expected = sp.word[sp.typed.length];
+      if (tile.ch === expected) {
+        sp.typed += tile.ch;
+        b.disabled = true;
+        b.style.opacity = "0.35";
+        sfx.playCoin();
+        const slots = sp.word.split("").map((c, idx) => (idx < sp.typed.length ? sp.typed[idx].toUpperCase() : "_"));
+        if (els.spellingProgress) els.spellingProgress.textContent = slots.join(" ");
+        if (sp.typed === sp.word) {
+          state.collectedStars += 4;
+          state.masteredWords.add(sp.word);
+          sfx.playStarFanfare();
+          world?.triggerCelebrate();
+          showWordFlashcard(sp.word, true);
+          showPraise(`🔤 拼词通关！${sp.card.icon} ${sp.word.toUpperCase()} +4💎`);
+          renderHud();
+          setTimeout(() => {
+            if (state.spelling.active) closeZeldaPanels();
+          }, 1800);
+        }
+      } else {
+        sfx.playDemoChime();
+        showPraise(`再想想下一个字母是什么哦~`);
+      }
+    };
+    els.spellingTilesRow.appendChild(b);
+  }
+}
+
+function applyWorldEffect(effect) {
+  if (!effect || !world) return;
+  if (["rain", "snow", "sakura", "sunny"].includes(effect)) {
+    world.setWeather(effect);
+    updateWeatherBtnLabel(effect);
+  } else if (["day", "sunset", "night"].includes(effect)) {
+    world.setTimeOfDay(effect);
+  }
+}
+
+function updateWeatherBtnLabel(mode) {
+  const map = { sunny: "☀️ 天气: 晴朗", rain: "🌧️ 天气: 小雨", sakura: "🌸 天气: 樱花雨", snow: "❄️ 天气: 下雪" };
+  if (els.weatherCycleBtn) els.weatherCycleBtn.textContent = map[mode] || "☀️ 天气: 晴朗";
 }
 
 function openCookingPotPanel() {
@@ -731,6 +817,29 @@ function answerShrineTrial(spoken) {
 
 let currentAudioEl = null;
 const ttsBlobUrlCache = new Map();
+let karaokeTimers = [];
+
+function stopKaraokeHighlight() {
+  for (const t of karaokeTimers) clearTimeout(t);
+  karaokeTimers = [];
+  if (!els.npcReplyEn) return;
+  els.npcReplyEn.querySelectorAll(".tap-word.speaking").forEach((el) => el.classList.remove("speaking"));
+}
+
+function startKaraokeHighlight(text, rate = 0.82) {
+  stopKaraokeHighlight();
+  if (!els.npcReplyEn) return;
+  const spans = [...els.npcReplyEn.querySelectorAll(".tap-word")];
+  if (!spans.length) return;
+  const msPerWord = Math.max(190, Math.round(330 / Math.max(0.55, rate)));
+  spans.forEach((sp, idx) => {
+    const t = setTimeout(() => {
+      spans.forEach((s) => s.classList.remove("speaking"));
+      sp.classList.add("speaking");
+    }, idx * msPerWord);
+    karaokeTimers.push(t);
+  });
+}
 
 function resolveNpcVoiceRole(speakingNpcId, explicitRole = "") {
   if (explicitRole) return explicitRole;
@@ -773,8 +882,10 @@ function speakBrowserFallback(text, rate, pitch, stopLipSync, resolve) {
 
 function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null, voiceRole = "") {
   return new Promise(async (resolve) => {
+    const effectiveRate = Math.max(0.55, Math.min(1.25, (rate || 0.82) * (state.ttsSpeedScale || 1.0)));
     if (speakingNpcId && world) world.setNpcTalking(speakingNpcId, true);
     const stopLipSync = () => {
+      stopKaraokeHighlight();
       if (speakingNpcId && world) world.setNpcTalking(speakingNpcId, false);
     };
     const clean = (text || "").trim();
@@ -784,7 +895,8 @@ function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null
       return;
     }
     lastSpokenText = clean;
-    lastTtsRate = rate;
+    lastTtsRate = effectiveRate;
+    startKaraokeHighlight(clean, effectiveRate);
 
     if (currentAudioEl) {
       try { currentAudioEl.pause(); } catch {}
@@ -795,14 +907,14 @@ function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null
     // Primary: Microsoft Edge Neural Studio Cartoon Voice via /api/tts (with local MP3 cache!)
     if (state.info?.neuralTtsEnabled) {
       const role = resolveNpcVoiceRole(speakingNpcId, voiceRole);
-      const cacheKey = `${role}|${rate.toFixed(2)}|${clean}`;
+      const cacheKey = `${role}|${effectiveRate.toFixed(2)}|${clean}`;
       try {
         let blobUrl = ttsBlobUrlCache.get(cacheKey);
         if (!blobUrl) {
           const resp = await fetch("/api/tts", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: clean, role, rate }),
+            body: JSON.stringify({ text: clean, role, rate: effectiveRate }),
           });
           const ctype = resp.headers.get("content-type") || "";
           if (resp.ok && ctype.includes("audio/")) {
@@ -826,7 +938,7 @@ function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null
           audio.onerror = () => {
             if (!settled) {
               settled = true;
-              speakBrowserFallback(clean, rate, pitch, stopLipSync, resolve);
+              speakBrowserFallback(clean, effectiveRate, pitch, stopLipSync, resolve);
             }
           };
           const playPromise = audio.play();
@@ -834,7 +946,7 @@ function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null
             playPromise.catch(() => {
               if (!settled) {
                 settled = true;
-                speakBrowserFallback(clean, rate, pitch, stopLipSync, resolve);
+                speakBrowserFallback(clean, effectiveRate, pitch, stopLipSync, resolve);
               }
             });
           }
@@ -844,7 +956,7 @@ function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null
       } catch {}
     }
 
-    speakBrowserFallback(clean, rate, pitch, stopLipSync, resolve);
+    speakBrowserFallback(clean, effectiveRate, pitch, stopLipSync, resolve);
   });
 }
 
@@ -1099,12 +1211,19 @@ function renderMiniMapLoop() {
     ctx.fill();
   }
 
-  // Player directional arrow
+  // Player FOV cone & directional arrow + North compass indicator ("N")
   const px = toMap(radar.player.x);
   const pz = toMap(radar.player.z);
   ctx.save();
   ctx.translate(px, pz);
   ctx.rotate(-radar.player.facing + Math.PI);
+  // Subtle Zelda Sheikah FOV cone
+  ctx.fillStyle = "rgba(254, 240, 138, 0.25)";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 22, -Math.PI * 0.72, -Math.PI * 0.28);
+  ctx.closePath();
+  ctx.fill();
   ctx.fillStyle = "#16a34a";
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
@@ -1117,6 +1236,12 @@ function renderMiniMapLoop() {
   ctx.fill();
   ctx.stroke();
   ctx.restore();
+
+  // North ("N") Compass label
+  ctx.fillStyle = "#fde047";
+  ctx.font = "900 10px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("N", w / 2, 13);
 }
 
 function selectNpc(npc, autoGreet = false) {
@@ -1292,8 +1417,16 @@ async function sendChildTurn(text = "", gesture = "") {
     }
 
     if (data.praise) showPraise(data.praise);
+    if (data.worldEffect) applyWorldEffect(data.worldEffect);
     world.setNpcEmotion(state.currentNpc.id, data.emotion || "happy");
     renderHud();
+    // R25: Save live progress snapshot to sessionStorage so accidental refresh never loses stars/words!
+    try {
+      sessionStorage.setItem(
+        `we3d_draft_${state.currentUnit?.id}`,
+        JSON.stringify({ stars: state.collectedStars, words: [...state.masteredWords] })
+      );
+    } catch {}
     checkUnlockStoryTricksterQuest();
 
     if (state.config?.voice?.autoSpeak !== false) {
@@ -1340,6 +1473,13 @@ function loadUnit(unitId) {
   state.currentUnit = unit;
   state.masteredWords.clear();
   state.collectedStars = 0;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(`we3d_draft_${unit.id}`) || "null");
+    if (saved) {
+      state.collectedStars = Number(saved.stars) || 0;
+      for (const w of saved.words || []) state.masteredWords.add(w);
+    }
+  } catch {}
   state.missionsDone = [false, false, false];
   state.transcript = [];
   state.demoRoundIdx = 0;
@@ -1582,7 +1722,24 @@ async function applyChildProfile(childId) {
   if (!child) return;
   state.currentChild = child;
   state.level = child.level || "L1";
-  if (els.hudChildBadge) els.hudChildBadge.textContent = `${child.childName.split(" ")[0]} · ${state.level}`;
+  // Hydrate per-child parent control preferences (R34)
+  state.tricksterEnabled = child.tricksterEnabled !== false;
+  state.immersionOnlyEn = Boolean(child.defaultImmersionEn);
+  state.ttsSpeedScale = Number(child.ttsRate) || 1.0;
+  if (els.toggleTricksterBtn) {
+    els.toggleTricksterBtn.textContent = state.tricksterEnabled ? "🎭 调皮怪: 开" : "🎭 调皮怪: 关";
+  }
+  if (els.immersionToggleBtn) {
+    els.immersionToggleBtn.textContent = state.immersionOnlyEn ? "🇬🇧 纯英文" : "🌐 双语";
+  }
+  if (els.ttsSpeedBtn) {
+    els.ttsSpeedBtn.textContent =
+      state.ttsSpeedScale <= 0.88 ? "🗣️ 语速: 慢速" : state.ttsSpeedScale >= 1.1 ? "🗣️ 语速: 流利" : "🗣️ 语速: 标准";
+  }
+  if (els.hudChildBadge) {
+    const rankTag = child.heroRank ? ` · ${child.heroRank.split(" ")[0]}` : "";
+    els.hudChildBadge.textContent = `${child.childName.split(" ")[0]} · ${state.level}${rankTag}`;
+  }
   els.levelBtns.forEach((b) => b.classList.toggle("active", b.dataset.level === state.level));
 
   state.units = await fetch(`/api/textbooks?childId=${encodeURIComponent(child.id)}`).then((r) => r.json());
@@ -1595,6 +1752,7 @@ async function applyChildProfile(childId) {
     els.unitSelect.appendChild(opt);
   }
   if (world && child.avatarStyle?.tunicColor) world.setHeroColors(child.avatarStyle.tunicColor);
+  if (world) world.setTricksterEnabled(state.tricksterEnabled);
   loadUnit(child.activeUnitId || state.units[0]?.id);
   startEyeCareTimer(child.eyeCareMinutes || 15);
   showPraise(`欢迎 ${child.childName} 进入开放世界！先听小伙伴示范哦~`);
@@ -1753,6 +1911,17 @@ async function init() {
     onInteractCookingPot: () => openCookingPotPanel(),
     onApproachShrine: () => openSheikahShrineTrial(),
     onMotionAction: (label) => showMotionActionBadge(label),
+    onWeatherChange: (mode) => {
+      updateWeatherBtnLabel(mode);
+      showPraise(`🌦️ 3D 天气切换：${mode}`);
+    },
+    onFairyHint: (hint) => {
+      sfx.playDemoChime();
+      setNpcEnglishLine(hint.en);
+      setChineseHint(`🧚 小妖精指路：${hint.label}`);
+      showPraise(`🧚 ${hint.label}`);
+      speakEnglish(hint.en, 0.84 * state.ttsSpeedScale, 1.2, null, "korok");
+    },
     onHorseMountChange: (mounted) => {
       sfx.playHorseMount();
       if (els.horseMountBtn) els.horseMountBtn.textContent = mounted ? "🐴下马" : "🐴骑马";
@@ -1760,9 +1929,10 @@ async function init() {
       if (mounted) speakEnglish("Giddy up! Let's ride our horse!", 0.86, 1.12);
     },
     onStep: () => (world?.ridingHorse ? sfx.playHorseGallop() : sfx.playStep()),
-    onCollectCoin: () => {
-      state.collectedStars += 1;
+    onCollectCoin: (val = 1) => {
+      state.collectedStars += val;
       sfx.playCoin();
+      if (val >= 5) showPraise(`💎 捡到稀有卢比 +${val}！`);
       renderHud();
     },
     onCollectBlock: (word) => {
@@ -1827,6 +1997,39 @@ async function init() {
   if (els.closeCompendiumBtn) els.closeCompendiumBtn.onclick = () => els.compendiumModal.classList.remove("open");
   if (els.horseMountBtn) els.horseMountBtn.onclick = () => world?.toggleHorseMount();
   if (els.webcamCalibBtn) els.webcamCalibBtn.onclick = () => localPoseEngine?.calibrate();
+  if (els.weatherCycleBtn) els.weatherCycleBtn.onclick = () => world?.cycleWeather();
+  if (els.spellingBtn) {
+    els.spellingBtn.onclick = () => {
+      els.drawerBackdrop?.classList.remove("open");
+      startSpellingMiniGame();
+    };
+  }
+  if (els.spellingHearBtn) {
+    els.spellingHearBtn.onclick = () => {
+      if (state.spelling.word) speakEnglish(state.spelling.word, 0.68 * state.ttsSpeedScale, 1.12, null, "peer");
+    };
+  }
+  if (els.spellingCloseBtn) els.spellingCloseBtn.onclick = () => closeZeldaPanels();
+  if (els.fairyHintBtn) {
+    els.fairyHintBtn.onclick = () => {
+      els.drawerBackdrop?.classList.remove("open");
+      world?.triggerFairyHint();
+    };
+  }
+  if (els.ttsSpeedBtn) {
+    const speeds = [
+      { scale: 0.82, label: "🗣️ 语速: 慢速" },
+      { scale: 1.0, label: "🗣️ 语速: 标准" },
+      { scale: 1.15, label: "🗣️ 语速: 流利" },
+    ];
+    let sIdx = 1;
+    els.ttsSpeedBtn.onclick = () => {
+      sIdx = (sIdx + 1) % speeds.length;
+      state.ttsSpeedScale = speeds[sIdx].scale;
+      els.ttsSpeedBtn.textContent = speeds[sIdx].label;
+      showPraise(`已切换至 ${speeds[sIdx].label}`);
+    };
+  }
   if (els.tprQuizBtn) els.tprQuizBtn.onclick = () => startTprListenFindQuiz();
   if (els.immersionToggleBtn) {
     els.immersionToggleBtn.onclick = () => {

@@ -348,6 +348,90 @@ DEFAULT_TEXTBOOKS: List[Dict[str, Any]] = [
             },
         ],
     },
+    {
+        "id": "unit-dino-volcano",
+        "title": "Unit 5: Hyrule Dino Volcano",
+        "subtitle": "恐龙火山谷 · 形容词对比与史前探险",
+        "grade": "小学 1–6 年级",
+        "month": "2027-02",
+        "ownerChildId": "",
+        "theme": "dino",
+        "skyColor": "#38BDF8",
+        "groundColor": "#65A30D",
+        "heroGlbUrl": "",
+        "propGlbs": [],
+        "targetWords": [
+            "dinosaur",
+            "volcano",
+            "egg",
+            "big",
+            "small",
+            "fast",
+            "fire",
+            "strong",
+        ],
+        "targetSentences": [
+            "Look at the big dinosaur!",
+            "The baby egg is small.",
+            "Run fast near the volcano!",
+            "The dinosaur is strong and friendly.",
+        ],
+        "missions": [
+            "和恐龙博士 Rex 观察大恐龙与小恐龙蛋 (big / small / dinosaur / egg)",
+            "用形容词描述火山和奔跑速度 (volcano / fast / strong / fire)",
+            "探索火山谷宝箱、呀哈哈精灵并点亮黄金神庙",
+        ],
+        "npcs": [
+            {
+                "id": "npc-dr-rex",
+                "name": "Dr. Rex",
+                "cnRole": "恐龙谷地质探险博士",
+                "species": "bear",
+                "glbUrl": "",
+                "shirtColor": "#EA580C",
+                "accentColor": "#FACC15",
+                "position": [-4.2, 0, -4.4],
+                "greeting": {
+                    "L1": "Roar! Big dinosaur! Small egg!",
+                    "L2": "Welcome to Dino Volcano! Look at the big dinosaur! Is it fast?",
+                    "L3": "Welcome to Hyrule Dino Volcano, explorer! That giant dinosaur is strong and gentle. What do you see near the volcano?",
+                },
+                "persona": "You are Dr. Rex, a warm, enthusiastic dinosaur scientist exploring Hyrule Dino Volcano with kids.",
+            },
+            {
+                "id": "npc-sunny-dino",
+                "name": "Sunny Explorer",
+                "cnRole": "史前示范小伙伴",
+                "species": "bunny",
+                "glbUrl": "",
+                "shirtColor": "#22C55E",
+                "accentColor": "#FEF08A",
+                "position": [-1.5, 0, -4.0],
+                "greeting": {
+                    "L1": "Ooh! Look, a small egg!",
+                    "L2": "The dinosaur is big and strong! Can you run fast?",
+                    "L3": "Look at that wobbling baby dinosaur egg! Do you think the baby dinosaur inside will be fast or strong?",
+                },
+                "persona": "You are Sunny Explorer, an excited young classmate who demonstrates dinosaur & adjective English sentences.",
+            },
+            {
+                "id": "npc-lava-knight",
+                "name": "Ranger Ember",
+                "cnRole": "火山口守望骑士",
+                "species": "robot",
+                "glbUrl": "",
+                "shirtColor": "#EF4444",
+                "accentColor": "#FDE047",
+                "position": [9.4, 0, -6.2],
+                "greeting": {
+                    "L1": "Hot volcano! Cool fire!",
+                    "L2": "Watch the glowing volcano! The baby triceratops is so cute!",
+                    "L3": "Greetings from Volcano Ridge! Our glowing volcano keeps the dinosaur eggs cozy and warm. Which dinosaur is your favorite?",
+                },
+                "persona": "You are Ranger Ember, a brave and kind knight guarding the baby triceratops near the glowing volcano.",
+            },
+        ],
+    },
 ]
 
 
@@ -604,6 +688,9 @@ class Storage:
             "interests",
             "activeUnitId",
             "eyeCareMinutes",
+            "tricksterEnabled",
+            "defaultImmersionEn",
+            "ttsRate",
             "avatarStyle",
         ):
             if field in data and data[field] is not None:
@@ -614,6 +701,13 @@ class Storage:
         record.setdefault("level", "L1")
         record.setdefault("activeUnitId", "unit-fruit-market")
         record.setdefault("eyeCareMinutes", 15)
+        record.setdefault("tricksterEnabled", True)
+        record.setdefault("defaultImmersionEn", False)
+        record.setdefault("ttsRate", 0.85)
+        record.setdefault("streakDays", 1)
+        record.setdefault("totalStars", 0)
+        record.setdefault("lastStudyDate", "")
+        record.setdefault("masteredVocab", [])
 
         if existing:
             children = [record if c.get("id") == cid else c for c in children]
@@ -697,6 +791,15 @@ class Storage:
     # --- Textbooks / Scene Manifest Packages ---
     def list_textbooks(self, child_id: Optional[str] = None) -> List[Dict[str, Any]]:
         units = self._read_json(self.textbooks_file, DEFAULT_TEXTBOOKS)
+        # Non-destructively ensure newly shipped default worlds (e.g. Sky Island, Dino Volcano) are always present!
+        existing_ids = {u.get("id") for u in units}
+        added = False
+        for d in DEFAULT_TEXTBOOKS:
+            if d["id"] not in existing_ids:
+                units.append(copy.deepcopy(d))
+                added = True
+        if added:
+            self._write_json(self.textbooks_file, units)
         if child_id:
             # Show child's own customized worlds first, followed by shared public worlds
             owned = [u for u in units if u.get("ownerChildId") == child_id]
@@ -834,7 +937,47 @@ class Storage:
         sessions.insert(0, session)
         sessions = sessions[:80]
         self._write_json(self.sessions_file, sessions)
+
+        # Update child's Zelda Hero Rank, Streak Days, Total Stars & Mastered Vocab Bank!
+        cid = session.get("childId")
+        if cid:
+            children = self.list_children()
+            today = time.strftime("%Y-%m-%d")
+            for c in children:
+                if c.get("id") == cid:
+                    last_day = c.get("lastStudyDate") or ""
+                    if last_day != today:
+                        c["streakDays"] = int(c.get("streakDays") or 0) + 1
+                        c["lastStudyDate"] = today
+                    c["totalStars"] = int(c.get("totalStars") or 0) + int(session.get("collectedStars") or 0)
+                    vocab = set(c.get("masteredVocab") or [])
+                    vocab.update((session.get("stats") or {}).get("targetWordsUsed") or [])
+                    c["masteredVocab"] = sorted(vocab)
+                    v_cnt = len(vocab)
+                    c["heroRank"] = (
+                        "👑 海拉鲁英语大师"
+                        if v_cnt >= 24
+                        else "🪽 天空骑士"
+                        if v_cnt >= 14
+                        else "🌿 草原游侠"
+                        if v_cnt >= 6
+                        else "🌱 新手林克"
+                    )
+                    break
+            self._write_json(self.children_file, children)
         return session
+
+    def get_child_review_words(self, child_id: str, unit_id: str) -> List[str]:
+        """Spaced-Repetition selector: find target words missed in the child's recent sessions."""
+        if not child_id:
+            return []
+        recent = [s for s in self.list_sessions(child_id) if not unit_id or s.get("unitId") == unit_id][:3]
+        missed: List[str] = []
+        for s in recent:
+            for w in (s.get("stats") or {}).get("targetWordsMissed") or []:
+                if w not in missed:
+                    missed.append(w)
+        return missed[:4]
 
     def update_session_feedback(self, session_id: str, advisor_feedback: str) -> Optional[Dict[str, Any]]:
         sessions = self.list_sessions()

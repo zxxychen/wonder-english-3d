@@ -746,6 +746,13 @@ button, input, select, textarea {
   transform: translateY(-1px);
 }
 
+.tap-word.speaking {
+  background: rgba(250, 204, 21, 0.42);
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.45);
+  transform: translateY(-2px) scale(1.06);
+}
+
 /* Listen & Find TPR Picture Quiz Cards */
 .tpr-quiz-row {
   display: grid;
@@ -1064,7 +1071,7 @@ button, input, select, textarea {
   z-index: 18;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   gap: 6px;
 }
 
@@ -1078,6 +1085,9 @@ button, input, select, textarea {
 
 .minimap-tp-row {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 210px;
   gap: 4px;
 }
 
@@ -1103,7 +1113,7 @@ button, input, select, textarea {
   left: 50%;
   bottom: 18px;
   transform: translateX(-50%);
-  width: min(680px, calc(100vw - 260px));
+  width: min(650px, calc(100vw - 440px));
   z-index: 20;
   background: rgba(15, 23, 42, 0.72);
   backdrop-filter: blur(16px);

@@ -9,6 +9,17 @@ let children = [];
 let requests = [];
 let sessions = [];
 let activeDraft = null;
+let activeReqFilter = "all";
+
+const THEME_PREVIEW_NOTES = {
+  sky: "☁️ 浮空左纳乌群岛 + 4道上升气流 + 天空单词环 + 滑翔伞",
+  dino: "🌋 发光火山熔岩环 + 史前恐龙蕨类 + 天气魔法 + 古代神庙",
+  space: "🚀 马里奥星际空间站 + 飞碟 + 陨石带 + 零重力星光",
+  market: "🍎 海拉鲁阳光果蔬集市 + 烹饪锅 + 骑马草原 + 瀑布营地",
+  zoo: "🐼 黏土风大象长颈鹿狮子野生动物园 + 骑马探索 + 呀哈哈",
+  home: "🏡 蘑菇童话小屋 + 温馨庭院 + 生活场景对话",
+  park: "🌈 海拉鲁阳光草坪公园 + 滑翔伞塔 + 宝箱寻宝",
+};
 
 document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.onclick = () => {
@@ -34,11 +45,16 @@ function renderKpis() {
 
 function renderRequests() {
   const wrap = document.getElementById("requests-list");
-  if (!requests.length) {
-    wrap.innerHTML = "<p style='color:var(--text-muted);'>暂无家长定制需求。</p>";
+  const filtered = requests.filter((r) => {
+    if (activeReqFilter === "pending") return r.status !== "published";
+    if (activeReqFilter === "published") return r.status === "published";
+    return true;
+  });
+  if (!filtered.length) {
+    wrap.innerHTML = "<p style='color:var(--text-muted);'>当前筛选条件下暂无家长定制需求。</p>";
     return;
   }
-  wrap.innerHTML = requests
+  wrap.innerHTML = filtered
     .map(
       (r) => `
       <div style="border:1.5px solid #e2e8f0;border-radius:16px;padding:14px;margin-bottom:12px;">
@@ -56,11 +72,7 @@ function renderRequests() {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-primary btn-sm" onclick="window.generateDraft('${r.id}')">🪄 AI 生成 3D 场景包草稿</button>
-          ${
-            r.publishedUnitId
-              ? `<a href="/tv?child=${encodeURIComponent(r.childId)}" target="_blank" class="btn btn-ghost btn-sm">📺 电视端验货</a>`
-              : ""
-          }
+          <a href="/tv?child=${encodeURIComponent(r.childId)}" target="_blank" class="btn btn-ghost btn-sm">📺 ${r.publishedUnitId ? "电视端验货" : "预览定制世界"}</a>
         </div>
       </div>`
     )
@@ -75,15 +87,16 @@ function renderFamilies() {
       <div style="border:1.5px solid #e2e8f0;border-radius:16px;padding:14px;margin-bottom:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
           <strong style="font-size:16px;">🧒 ${c.childName} (${c.age || 6}岁)</strong>
-          <div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <span class="pill">${c.level}</span>
+            <span class="pill amber">${c.heroRank || "🌱 新手林克"}</span>
             <span class="pill green">👀 ${c.eyeCareMinutes || 15}分钟护眼</span>
           </div>
         </div>
         <div style="font-size:13px;color:var(--text-muted);line-height:1.65;margin-bottom:10px;">
           家长：${c.parentName || "-"}（${c.contact || "-"}）· 套餐：${c.plan || "1v1 月度版"}<br/>
-          在学教材：${c.textbookSeries || "-"}<br/>
-          兴趣偏好：${c.interests || "-"}<br/>
+          学习活跃：🔥 连续 ${c.streakDays || 0} 天 · 💎 ${c.totalStars || 0} 宝石 · 📖 已掌握 ${(c.masteredVocab || []).length} 词<br/>
+          在学教材：${c.textbookSeries || "-"} · 兴趣：${c.interests || "-"}<br/>
           已交付月度世界：${(c.monthlyWorlds || []).map((m) => `${m.month}`).join("、") || "默认世界"}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -214,6 +227,34 @@ window.saveFeedback = async (sessId) => {
   alert("✅ 1v1 顾问点评已保存并实时同步到家长报告！");
   await loadAll();
 };
+
+document.getElementById("pub-theme")?.addEventListener("change", (e) => {
+  const note = document.getElementById("pub-theme-preview");
+  if (note) note.textContent = THEME_PREVIEW_NOTES[e.target.value] || "🏔️ 含古代神庙、烹饪锅与动态天气";
+});
+
+document.getElementById("clean-words-btn")?.addEventListener("click", () => {
+  const inp = document.getElementById("pub-words");
+  if (!inp) return;
+  const cleaned = [...new Set(
+    inp.value
+      .replace(/[;；、\n\r]+/g, ",")
+      .split(/[,，\s]+/)
+      .map((w) => w.replace(/[^a-zA-Z\-']/g, "").toLowerCase().trim())
+      .filter((w) => w.length >= 2)
+  )];
+  inp.value = cleaned.join(", ");
+});
+
+document.querySelectorAll(".req-filter-btn").forEach((btn) => {
+  btn.onclick = () => {
+    activeReqFilter = btn.dataset.filter || "all";
+    document.querySelectorAll(".req-filter-btn").forEach((b) => {
+      b.className = b === btn ? "btn btn-primary btn-sm req-filter-btn" : "btn btn-ghost btn-sm req-filter-btn";
+    });
+    renderRequests();
+  };
+});
 
 async function loadAll() {
   [children, requests, sessions] = await Promise.all([

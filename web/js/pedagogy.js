@@ -52,15 +52,49 @@ export const WORD_CARDS = {
   bed: { icon: "🛏️", syllables: "bed", cn: "小床" },
   flower: { icon: "🌸", syllables: "flow · er", cn: "花朵" },
   tree: { icon: "🌲", syllables: "tree", cn: "大树" },
+  // Weather, Nature & Sky
   sun: { icon: "☀️", syllables: "sun", cn: "太阳" },
   sunny: { icon: "☀️", syllables: "sun · ny", cn: "晴朗的" },
   cloud: { icon: "☁️", syllables: "cloud", cn: "白云" },
+  cloudy: { icon: "⛅", syllables: "cloud · y", cn: "多云的" },
   wind: { icon: "🌬️", syllables: "wind", cn: "微风" },
   windy: { icon: "🌬️", syllables: "win · dy", cn: "有风的" },
   rain: { icon: "🌧️", syllables: "rain", cn: "小雨" },
+  rainy: { icon: "🌧️", syllables: "rain · y", cn: "下雨的" },
+  snow: { icon: "❄️", syllables: "snow", cn: "下雪" },
+  snowy: { icon: "❄️", syllables: "snow · y", cn: "下雪的" },
   sky: { icon: "🌤️", syllables: "sky", cn: "天空" },
   fly: { icon: "🪽", syllables: "fly", cn: "飞翔" },
   star: { icon: "⭐", syllables: "star", cn: "星星" },
+  // Dino & Volcano
+  volcano: { icon: "🌋", syllables: "vol · ca · no", cn: "火山" },
+  egg: { icon: "🥚", syllables: "egg", cn: "恐龙蛋" },
+  fire: { icon: "🔥", syllables: "fire", cn: "火焰" },
+  fast: { icon: "⚡", syllables: "fast", cn: "很快" },
+  slow: { icon: "🐢", syllables: "slow", cn: "慢慢的" },
+  strong: { icon: "💪", syllables: "strong", cn: "强壮" },
+  // Home, Family, School & Body
+  lamp: { icon: "💡", syllables: "lamp", cn: "台灯" },
+  read: { icon: "📖", syllables: "read", cn: "阅读" },
+  sleep: { icon: "😴", syllables: "sleep", cn: "睡觉" },
+  family: { icon: "👨‍👩‍👧", syllables: "fam · i · ly", cn: "家庭" },
+  mom: { icon: "👩", syllables: "mom", cn: "妈妈" },
+  dad: { icon: "👨", syllables: "dad", cn: "爸爸" },
+  friend: { icon: "🤝", syllables: "friend", cn: "朋友" },
+  school: { icon: "🏫", syllables: "school", cn: "学校" },
+  pencil: { icon: "✏️", syllables: "pen · cil", cn: "铅笔" },
+  bag: { icon: "🎒", syllables: "bag", cn: "书包" },
+  hand: { icon: "✋", syllables: "hand", cn: "小手" },
+  eye: { icon: "👀", syllables: "eye", cn: "眼睛" },
+  smile: { icon: "😊", syllables: "smile", cn: "微笑" },
+  pink: { icon: "🩷", syllables: "pink", cn: "粉色" },
+  purple: { icon: "🟣", syllables: "pur · ple", cn: "紫色" },
+  white: { icon: "⚪", syllables: "white", cn: "白色" },
+  six: { icon: "6️⃣", syllables: "six", cn: "六" },
+  seven: { icon: "7️⃣", syllables: "sev · en", cn: "七" },
+  eight: { icon: "8️⃣", syllables: "eight", cn: "八" },
+  nine: { icon: "9️⃣", syllables: "nine", cn: "九" },
+  ten: { icon: "🔟", syllables: "ten", cn: "十" },
   moon: { icon: "🌙", syllables: "moon", cn: "月亮" },
   rocket: { icon: "🚀", syllables: "rock · et", cn: "火箭" },
   planet: { icon: "🪐", syllables: "plan · et", cn: "星球" },
@@ -145,4 +179,18 @@ export function buildTprChallenge(unit, level = "L1", roundIdx = 0) {
     promptEn: prompts[level] || prompts.L1,
     options: ordered.map((w) => ({ word: w, ...lookupWordCard(w) })),
   };
+}
+
+/** Build a playful Spelling Bee / Letter-Tile mini-game round for L2/L3 (or curious L1 kids!). */
+export function buildSpellingChallenge(unit, roundIdx = 0) {
+  const candidates = [...new Set((unit?.targetWords || ["apple", "sun", "panda"]).filter((w) => /^[a-zA-Z]{3,8}$/.test(w.trim())))];
+  const word = (candidates[roundIdx % Math.max(1, candidates.length)] || "apple").toLowerCase();
+  const card = lookupWordCard(word);
+  const letters = word.split("").map((ch, idx) => ({ id: `${idx}-${ch}`, ch }));
+  // Deterministic non-trivial scramble
+  const scrambled = letters.slice().sort((a, b) => ((a.ch.charCodeAt(0) * 7 + a.id.charCodeAt(0) * 3 + roundIdx) % 13) - ((b.ch.charCodeAt(0) * 7 + b.id.charCodeAt(0) * 3 + roundIdx) % 13));
+  if (scrambled.map((x) => x.ch).join("") === word && scrambled.length > 1) {
+    [scrambled[0], scrambled[scrambled.length - 1]] = [scrambled[scrambled.length - 1], scrambled[0]];
+  }
+  return { word, card, letters: scrambled };
 }

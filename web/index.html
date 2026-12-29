@@ -3,45 +3,48 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WonderEnglish 3D — 客厅沉浸式体感英语学习世界</title>
+  <title>WonderEnglish 3D — 塞尔达沉浸式体感英语学习世界</title>
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body class="landing-page">
   <main class="landing-container">
     <section class="hero">
-      <div class="hero-badge">✨ 塞尔达 × 马里奥童话风 · 电视 3D + 手机体感 + 分级 AI NPC</div>
+      <div class="hero-badge">✨ 对标塞尔达开放世界 · 33点 AI 骨骼体感 · 真实美国童声拟真配音 · 1v1 月度定制</div>
       <h1>WonderEnglish 3D</h1>
       <p>
-        根据孩子课本内容一键生成 3D 卡通探索世界。电视大屏沉浸游玩，手机摄像头实时捕捉孩子动作映射到 3D 主角，
-        与英语能力严格分级的 AI NPC 自然开口对话，课后自动生成家长复盘报告。
+        把小学英语课本变成孩子爱不释手的 3D 海拉鲁冒险世界：先听小伙伴童声示范、跟读打分、踩上升气流展开滑翔伞、
+        找呀哈哈精灵、开黄金宝箱、做英语料理、通关黄金神庙，手机摄像头实时捕捉 6 大真人动作，课后自动生成家长成长报告。
       </p>
+      <div id="health-pills" style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:16px;">
+        <span class="pill">🗺️ 加载世界状态中...</span>
+      </div>
     </section>
 
     <section class="portal-grid">
       <div class="portal-card">
         <div class="portal-icon" style="background:#e0e7ff;">📺</div>
-        <h2>1. 电视大屏 3D 世界</h2>
+        <h2>1. 电视大屏 3D 冒险世界</h2>
         <p>
-          在连接客厅电视的电脑或电视浏览器中打开。包含 3D 卡通童话世界、马里奥问号砖块、分级 AI NPC 对话、
-          实时字幕朗读与手机扫码配对码。
+          5 大内置塞尔达风课本世界（水果集市 / 黏土动物园 / 温馨小屋 / 天空神殿岛 / 恐龙火山谷），含滑翔伞、骑小马、
+          烹饪锅、古代神庙、北崖泡泡奇遇与英语图鉴。
         </p>
         <a href="/tv" class="btn btn-primary">进入电视大屏端 →</a>
       </div>
 
       <div class="portal-card">
         <div class="portal-icon" style="background:#ffe4e6;">📱</div>
-        <h2>2. 手机体感采集端</h2>
+        <h2>2. 手机 33 点骨骼体感端</h2>
         <p>
-          手机放电视下方，通过前置摄像头本地提取骨骼/动作并低延迟映射给电视主角（画面不出手机），同时支持手机近场语音说英语。
+          手机放电视下方，实时识别 6 大真人动作（原地踏步跑、张臂滑翔伞、下蹲开宝箱、跳跃、挥手、欢呼），画面 100% 留本地，支持防息屏与近场英语语音。
         </p>
         <a href="/mobile" class="btn btn-accent">打开手机体感端 →</a>
       </div>
 
       <div class="portal-card">
         <div class="portal-icon" style="background:#dcfce7;">👨‍👩‍👧</div>
-        <h2>3. 家长中心与月度需求</h2>
+        <h2>3. 家长成长中心</h2>
         <p>
-          查看宝贝每次聊天的复盘报告与 1v1 顾问点评、提交下个月学校教材与兴趣定制需求、管理英语等级与大模型 API。
+          查看成长趋势曲线、词汇掌握矩阵、一键复制微信成长战报、睡前 2 分钟亲子英语小剧本、提交下月课本 1v1 定制需求与护眼参数。
         </p>
         <a href="/parent" class="btn btn-success">进入家长中心 →</a>
       </div>
@@ -50,34 +53,49 @@
         <div class="portal-icon" style="background:#fef3c7;">🛠️</div>
         <h2>4. 1v1 顾问定制工作台 (B端)</h2>
         <p>
-          面向产品运营与英语顾问：管理所有种子家庭档案、用 AI 15 秒生成专属月度 3D 场景包并热推送到电视、撰写 1v1 顾问点评。
+          面向英语顾问与运营：管理多家庭学员连签档案、批量导入教材词表、AI 15 秒生成专属月度 3D 场景并热推送到电视。
         </p>
         <a href="/studio" class="btn btn-primary" style="background:linear-gradient(135deg,#f59e0b,#d97706);">进入顾问工作台 →</a>
       </div>
     </section>
 
     <section class="lan-banner">
-      <div>
-        <h3 style="font-size:17px;font-weight:900;margin-bottom:6px;">📡 客厅局域网双端联动地址</h3>
-        <p style="font-size:14px;color:var(--text-muted);line-height:1.6;">
-          手机扫码必须通过局域网 HTTPS 才能开启摄像头与麦克风。确保手机和电脑在同一 Wi-Fi：
+      <div style="flex:1;min-width:260px;">
+        <h3 style="font-size:17px;font-weight:900;margin-bottom:6px;">📡 客厅局域网双端联动地址（扫码即连）</h3>
+        <p style="font-size:14px;color:var(--text-muted);line-height:1.6;margin-bottom:10px;">
+          手机扫码通过局域网 HTTPS 即可开启 33 点摄像头体感与麦克风（同一 Wi-Fi 下首次访问点「高级 → 继续前往」）。
         </p>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div>手机端安全地址：<span id="lan-mobile-url" class="lan-code">加载中...</span></div>
+          <div>电视端安全地址：<span id="lan-tv-url" class="lan-code">加载中...</span></div>
+        </div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
-        <div>手机端安全地址：<span id="lan-mobile-url" class="lan-code">加载中...</span></div>
-        <div>电视端安全地址：<span id="lan-tv-url" class="lan-code">加载中...</span></div>
-      </div>
+      <div id="landing-qr" class="qr-box" style="padding:10px;"></div>
     </section>
   </main>
 
-  <script>
-    fetch("/api/info")
-      .then((r) => r.json())
-      .then((info) => {
-        document.getElementById("lan-mobile-url").textContent = `${info.httpsLanUrl}/mobile`;
+  <script type="module">
+    import { renderQrSvg } from "/js/qrcode-min.js";
+    Promise.all([
+      fetch("/api/info").then((r) => r.json()).catch(() => null),
+      fetch("/api/health").then((r) => r.json()).catch(() => null),
+    ]).then(([info, health]) => {
+      if (info) {
+        const mobUrl = `${info.httpsLanUrl}/mobile`;
+        document.getElementById("lan-mobile-url").textContent = mobUrl;
         document.getElementById("lan-tv-url").textContent = `${info.httpsLanUrl}/tv`;
-      })
-      .catch(() => {});
+        document.getElementById("landing-qr").innerHTML = renderQrSvg(mobUrl, 136);
+      }
+      if (health) {
+        document.getElementById("health-pills").innerHTML = `
+          <span class="pill green">✅ 服务在线</span>
+          <span class="pill">🗺️ ${health.worldsCount} 套 3D 课本世界</span>
+          <span class="pill amber">🎨 ${health.localModelsCount} 个本地 3D 模型</span>
+          <span class="pill ${health.neuralTtsEnabled ? "green" : "gray"}">${health.neuralTtsEnabled ? "🎙️ 拟真童声配音已激活" : "🔊 浏览器语音兜底"}</span>
+          <span class="pill">👨‍👩‍👧 ${health.childrenCount} 位学员档案</span>
+        `;
+      }
+    });
   </script>
 </body>
 </html>

@@ -1,0 +1,4 @@
+# WonderEnglish 3D — Minimal Optional Dependencies
+# Pure Python 3.10+ stdlib handles HTTP/HTTPS/WebSocket; these enable LAN SAN TLS & Neural Studio TTS:
+cryptography>=42.0.0
+edge-tts>=6.1.12

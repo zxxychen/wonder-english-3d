@@ -29,6 +29,7 @@
 
     <!-- TAB 1: PARENT REPORTS -->
     <section id="tab-reports" class="tab-panel">
+      <div id="growth-overview-container"></div>
       <div id="reports-container">加载学习报告中...</div>
     </section>
 
@@ -49,7 +50,8 @@
               <div class="form-group">
                 <label>孩子喜欢的 3D 场景风格</label>
                 <select class="form-control" id="r-theme">
-                  <option value="dino">🦖 恐龙探险谷 (Dino Valley)</option>
+                  <option value="sky">☁️ 天空神殿岛 (Sky Island)</option>
+                  <option value="dino">🦖 恐龙火山探险谷 (Dino Volcano)</option>
                   <option value="space">🚀 马里奥银河太空 (Space Galaxy)</option>
                   <option value="market">🍎 阳光集市 / 商店风</option>
                   <option value="zoo">🐼 快乐动物园探险风</option>
@@ -108,7 +110,8 @@
               <select class="form-control" id="u-theme">
                 <option value="market">🍎 阳光集市 / 商店风</option>
                 <option value="zoo">🐼 快乐动物园风</option>
-                <option value="dino">🦖 恐龙探险谷风</option>
+                <option value="sky">☁️ 天空神殿岛 (Sky Island)</option>
+                <option value="dino">🦖 恐龙火山探险谷风</option>
                 <option value="space">🚀 马里奥银河太空风</option>
                 <option value="home">🏡 蘑菇童话小屋风</option>
                 <option value="park">🌈 海拉鲁阳光草坪风</option>
@@ -160,9 +163,33 @@
               <option value="L3">L3 流利 (9–12岁 A2) — 最多4句 / 单句≤15词 / 1.0x自然语速</option>
             </select>
           </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>单次护眼时长（分钟）</label>
+              <input class="form-control" id="cfg-eyecare" type="number" min="5" max="45" value="15" />
+            </div>
+            <div class="form-group">
+              <label>默认 NPC 朗读语速</label>
+              <select class="form-control" id="cfg-tts-rate">
+                <option value="0.82">🐢 慢速清晰 (0.82x · 适合启蒙)</option>
+                <option value="1.0">🗣️ 标准自然 (1.0x · 推荐)</option>
+                <option value="1.15">⚡ 流利地道 (1.15x · 进阶)</option>
+              </select>
+            </div>
+          </div>
           <div class="form-group">
             <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
-              <input type="checkbox" id="cfg-auto-speak" /> 电视端自动朗读 NPC 英语回复（TTS）
+              <input type="checkbox" id="cfg-trickster-enabled" checked /> 开启北崖调皮精灵挑战（零暴力英语感化互动）
+            </label>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="cfg-immersion-en" /> 电视端默认开启「纯英文沉浸模式」（隐藏中文提示）
+            </label>
+          </div>
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="cfg-auto-speak" /> 电视端自动朗读 NPC 英语回复（Edge Neural 童声）
             </label>
           </div>
           <div class="form-group">
@@ -170,7 +197,12 @@
               <input type="checkbox" id="cfg-cn-hint" /> 显示儿童友好中文引导提示
             </label>
           </div>
-          <button id="save-profile-btn" class="btn btn-primary">💾 保存孩子与分级设置</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+            <button type="button" id="preview-tts-lead" class="btn btn-ghost btn-sm">🔊 试听向导语音 (JennyNeural)</button>
+            <button type="button" id="preview-tts-peer" class="btn btn-ghost btn-sm">🔊 试听童声伙伴 (AnaNeural)</button>
+          </div>
+          <div id="tts-preview-msg" style="font-size:12px;color:var(--text-muted);margin-bottom:10px;"></div>
+          <button id="save-profile-btn" class="btn btn-primary">💾 保存孩子、护眼与分级设置</button>
         </div>
 
         <div class="card">

@@ -29,6 +29,7 @@ const els = {
   tvNpcLine: document.getElementById("tv-npc-line"),
   mobileChoices: document.getElementById("mobile-choices"),
   micBtn: document.getElementById("mobile-mic-btn"),
+  autoListenBtn: document.getElementById("auto-listen-btn"),
 };
 
 els.roomInput.value = roomCode;
@@ -38,6 +39,23 @@ let stream = null;
 let facingMode = "user";
 let camRunning = false;
 let lastSendTs = 0;
+let wakeLock = null;
+let fpsFrames = 0;
+let fpsLastTs = performance.now();
+let currentFps = 0;
+
+async function acquireWakeLock() {
+  try {
+    if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
+  } catch {}
+}
+
+function releaseWakeLock() {
+  try {
+    wakeLock?.release?.();
+    wakeLock = null;
+  } catch {}
+}
 
 function haptic(ms = 30) {
   try {
@@ -109,18 +127,24 @@ const poseEngine = createPoseEngine({
     els.engineBadge.textContent = txt;
   },
   onPose: (posePayload, now) => {
+    fpsFrames += 1;
+    if (now - fpsLastTs >= 1000) {
+      currentFps = fpsFrames;
+      fpsFrames = 0;
+      fpsLastTs = now;
+    }
     if (posePayload.isJumping || posePayload.gesture) haptic(35);
     if (now - lastSendTs > 48) {
       lastSendTs = now;
       sendWs({ type: "pose", ts: Date.now(), ...posePayload });
       els.teleMove.textContent =
         posePayload.isSprinting
-          ? "走位: 🏃 原地奔跑"
+          ? `走位: 🏃 奔跑 (${currentFps}fps)`
           : posePayload.leanX < -0.2
-            ? "走位: ⬅️ 向左"
+            ? `走位: ⬅️ 向左 (${currentFps}fps)`
             : posePayload.leanX > 0.2
-              ? "走位: ➡️ 向右"
-              : "走位: 居中";
+              ? `走位: ➡️ 向右 (${currentFps}fps)`
+              : `走位: 居中 (${currentFps}fps)`;
       els.teleArms.textContent = posePayload.isGliding
         ? "双臂: 🪂 滑翔展臂"
         : posePayload.leftArmAngle > 1.4 || posePayload.rightArmAngle > 1.4
@@ -149,6 +173,7 @@ async function startCamera() {
     camRunning = true;
     els.startCamBtn.textContent = "⏹ 停止体感摄像头";
     els.startCamBtn.className = "btn btn-danger";
+    acquireWakeLock();
     poseEngine.start();
   } catch (err) {
     alert("摄像头开启失败：" + err.message);
@@ -157,6 +182,7 @@ async function startCamera() {
 
 function stopCamera() {
   camRunning = false;
+  releaseWakeLock();
   poseEngine.stop();
   if (stream) {
     stream.getTracks().forEach((t) => t.stop());
@@ -166,18 +192,16 @@ function stopCamera() {
   els.startCamBtn.className = "btn btn-success";
 }
 
-/* ==================== MOBILE MICROPHONE VOICE ==================== */
+/* ==================== MOBILE MICROPHONE VOICE (Single + R29 Hands-Free Auto-Listen) ==================== */
 let rec = null;
 let listening = false;
-els.micBtn.onclick = () => {
+let autoListen = false;
+
+function startMobileSpeech() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
     const manual = prompt("当前浏览器不支持语音识别，请输入想对 NPC 说的英语：");
     if (manual) sendWs({ type: "speech", text: manual });
-    return;
-  }
-  if (listening && rec) {
-    rec.stop();
     return;
   }
   rec = new SR();
@@ -185,7 +209,7 @@ els.micBtn.onclick = () => {
   rec.interimResults = true;
   listening = true;
   els.micBtn.classList.add("listening");
-  els.micBtn.textContent = "🎙️ 正在聆听英语... 点击停止";
+  els.micBtn.textContent = autoListen ? "🎙️ 客厅自动连麦中... 点击停止" : "🎙️ 正在聆听英语... 点击停止";
 
   rec.onresult = (e) => {
     let interim = "";
@@ -205,9 +229,39 @@ els.micBtn.onclick = () => {
     listening = false;
     els.micBtn.classList.remove("listening");
     els.micBtn.textContent = "🎤 点击说话（同步给电视 NPC）";
+    if (autoListen) {
+      setTimeout(() => {
+        if (autoListen && !listening) startMobileSpeech();
+      }, 650);
+    }
   };
-  rec.start();
+  try {
+    rec.start();
+  } catch {
+    listening = false;
+  }
+}
+
+els.micBtn.onclick = () => {
+  if (listening && rec) {
+    autoListen = false;
+    if (els.autoListenBtn) els.autoListenBtn.textContent = "🎙️ 自动连麦: 关";
+    rec.stop();
+    return;
+  }
+  startMobileSpeech();
 };
+
+if (els.autoListenBtn) {
+  els.autoListenBtn.onclick = () => {
+    autoListen = !autoListen;
+    els.autoListenBtn.textContent = autoListen ? "🎙️ 自动连麦: 开" : "🎙️ 自动连麦: 关";
+    els.autoListenBtn.style.background = autoListen ? "#16a34a" : "#334155";
+    haptic(25);
+    if (autoListen && !listening) startMobileSpeech();
+    else if (!autoListen && listening && rec) rec.stop();
+  };
+}
 
 /* ==================== TOUCH D-PAD & ZELDA ACTION BUTTONS ==================== */
 let padTimer = null;

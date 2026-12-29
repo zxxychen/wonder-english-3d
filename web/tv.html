@@ -104,6 +104,19 @@
 
   <!-- Sleek Zelda-Style Translucent Cinematic Dialogue Bar (Bottom Center) -->
   <section class="zelda-dialogue-bar">
+    <!-- Spelling Bee Letter-Tile Mini-Game Strip (L2/L3 Phonics Spelling!) -->
+    <div id="spelling-banner" class="zelda-cook-strip" style="background:linear-gradient(135deg,rgba(22,163,74,0.34),rgba(14,165,233,0.3));border-color:rgba(134,239,172,0.75);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong id="spelling-title" style="font-size:14px;color:#bbf7d0;">🔤 字母拼词挑战</strong>
+        <div style="display:flex;gap:6px;">
+          <button id="spelling-hear-btn" class="zelda-mini-btn">🔊 听发音</button>
+          <button id="spelling-close-btn" class="zelda-mini-btn">关闭</button>
+        </div>
+      </div>
+      <div id="spelling-progress" style="font-size:20px;font-weight:900;letter-spacing:0.18em;color:#fde047;">_ _ _ _ _</div>
+      <div id="spelling-tiles-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;"></div>
+    </div>
+
     <!-- Hyrule English Cooking Pot Strip (BotW Campfire Cooking Craft!) -->
     <div id="cook-banner" class="zelda-cook-strip">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -234,6 +247,10 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
         <button id="cam-zoom-btn" class="btn btn-ghost btn-sm">🎥 远/近视角</button>
         <button id="sfx-toggle-btn" class="btn btn-ghost btn-sm">🔊 音效开</button>
+        <button id="weather-cycle-btn" class="btn btn-ghost btn-sm">☀️ 天气: 晴朗</button>
+        <button id="spelling-btn" class="btn btn-ghost btn-sm">🔤 拼单词游戏</button>
+        <button id="fairy-hint-btn" class="btn btn-ghost btn-sm">🧚 妖精指路(H)</button>
+        <button id="tts-speed-btn" class="btn btn-ghost btn-sm">🗣️ 语速: 标准</button>
         <button id="local-cam-btn" class="btn btn-ghost btn-sm">📷 本机体感</button>
         <button id="toggle-trickster-btn" class="btn btn-ghost btn-sm" title="家长可按孩子年龄开关北崖调皮怪互动">🎭 调皮怪: 开</button>
         <a href="/" class="btn btn-ghost btn-sm" style="grid-column:span 2;">🏠 返回首页</a>
@@ -254,8 +271,10 @@
         <a href="/parent" class="btn btn-ghost btn-sm" style="width:100%;">👨‍👩‍👧 进入家长中心</a>
         <a href="/studio" class="btn btn-ghost btn-sm" style="width:100%;">🛠️ 进入 1v1 顾问工作台</a>
       </div>
-      <div style="margin-top:14px;font-size:12px;color:var(--text-muted);line-height:1.6;">
-        操控提示：手机扫码体感 / 键盘 WASD 奔跑 · 空格跳跃 · E 挥手 · 鼠标拖动旋转视角
+      <div style="margin-top:14px;padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;font-size:12px;color:var(--text-muted);line-height:1.7;">
+        <strong>🎮 塞尔达快捷操作指南：</strong><br />
+        <code>WASD</code> 探索 · <code>Shift</code> 冲刺 · <code>Space×2</code> 滑翔伞 · <code>E</code> 挥手/开宝箱<br />
+        <code>F</code> 骑小马 · <code>H</code> 妖精指路 · <code>T</code> 白天/黄昏/星空 · 鼠标拖动旋转视角
       </div>
     </aside>
   </div>

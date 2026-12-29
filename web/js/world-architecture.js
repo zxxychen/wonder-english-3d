@@ -454,10 +454,22 @@ export function buildThemeArchitecture(worldGroup, unit) {
       },
     });
 
-    // 3. Multi-Tiered Erupting Volcano w/ Lava Veins Texture!
+    // 3. Multi-Tiered Erupting Volcano w/ Lava Veins + Glowing Magma Crater + Prehistoric Palm Ferns!
     const volcMat = new THREE.MeshStandardMaterial({ map: getVolcanoRockTexture(3), roughness: 0.9, flatShading: true });
     addToonMesh(worldGroup, new THREE.ConeGeometry(5.2, 7.6, 14), volcMat, { pos: [15.5, 3.8, -14.5] });
-    addToonMesh(worldGroup, new THREE.CylinderGeometry(1.25, 1.45, 0.5, 14), toonMat(0xf97316, { emissive: 0xef4444, emissiveIntensity: 0.9 }), { pos: [15.5, 7.45, -14.5] });
+    addToonMesh(worldGroup, new THREE.CylinderGeometry(1.25, 1.45, 0.5, 14), toonMat(0xf97316, { emissive: 0xef4444, emissiveIntensity: 0.95 }), { pos: [15.5, 7.45, -14.5] });
+    // Glowing lava pool & prehistoric palm ferns around Dino Valley
+    addToonMesh(worldGroup, new THREE.RingGeometry(4.8, 5.6, 20), toonMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 0.72, side: THREE.DoubleSide }), { pos: [15.5, 0.14, -14.5], rot: [-Math.PI / 2, 0, 0], castShadow: false });
+    for (const [fx, fz] of [[-11.2, -5.5], [-9.2, 3.4], [10.6, 3.2], [14.2, -6.5]]) {
+      const fern = new THREE.Group();
+      fern.position.set(fx, 0, fz);
+      addToonMesh(fern, new THREE.CylinderGeometry(0.18, 0.28, 2.4, 8), toonMat(0x78350f), { pos: [0, 1.2, 0] });
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2;
+        addToonMesh(fern, new THREE.ConeGeometry(0.55, 1.9, 5), toonMat(0x16a34a), { pos: [Math.cos(a) * 0.8, 2.4, Math.sin(a) * 0.8], rot: [Math.sin(a) * 1.1, a, -Math.cos(a) * 1.1] });
+      }
+      worldGroup.add(fern);
+    }
     for (let i = 0; i < 4; i++) {
       const puff = new THREE.Mesh(new THREE.SphereGeometry(0.65 + i * 0.18, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.65 }));
       worldGroup.add(puff);
@@ -511,8 +523,8 @@ export function buildThemeArchitecture(worldGroup, unit) {
     });
     worldGroup.add(rb);
 
-    // Floating Golden Zonai Sky Islands hovering gently in the upper horizon!
-    for (const [ix, iy, iz, rad] of [[-14.5, 9.5, -14.0, 2.8], [16.5, 11.0, -15.5, 3.2], [2.5, 13.5, -22.0, 3.5]]) {
+    // Floating Golden Zonai Sky Islands positioned cleanly within natural camera horizon!
+    for (const [ix, iy, iz, rad] of [[-13.5, 5.4, -13.5, 2.5], [15.5, 5.8, -14.0, 2.7], [2.5, 6.8, -18.5, 2.9]]) {
       const isl = new THREE.Group();
       isl.position.set(ix, iy, iz);
       addToonMesh(isl, new THREE.CylinderGeometry(rad, rad * 0.35, 2.2, 7), toonMat(0x94a3b8, { flatShading: true }), { pos: [0, -1.1, 0] });

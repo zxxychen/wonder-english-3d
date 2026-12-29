@@ -83,6 +83,14 @@ export function createPoseEngine({ videoEl, canvasEl, onStatus, onPose }) {
   }
 
   function drawSkeleton(ctx, lm, w, h, actionTag) {
+    // R26: Standing Alignment Guide Box (helps kids stand 1.5-2.5m cleanly centered!)
+    ctx.save();
+    ctx.setLineDash([8, 6]);
+    ctx.strokeStyle = "rgba(187, 247, 208, 0.55)";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(w * 0.22, h * 0.1, w * 0.56, h * 0.82);
+    ctx.restore();
+
     const pairs = [
       [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
       [11, 23], [12, 24], [23, 24], [23, 25], [24, 26],

@@ -59,16 +59,19 @@ function createStarMesh(color = 0xfacc15) {
   return mesh;
 }
 
-function createGoldCoin(x, y, z) {
+function createGoldCoin(x, y, z, value = 1) {
+  // Multi-color Zelda Rupee Gem (Green=1, Blue=5, Red=10)!
   const g = new THREE.Group();
   g.position.set(x, y + 1.05, z);
-  const disc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.32, 0.09, 20),
-    new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.28, roughness: 0.22, metalness: 0.72 })
+  const col = value >= 10 ? 0xef4444 : value >= 5 ? 0x38bdf8 : 0x22c55e;
+  const em = value >= 10 ? 0xb91c1c : value >= 5 ? 0x0284c7 : 0x15803d;
+  const gem = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.32, 0),
+    new THREE.MeshStandardMaterial({ color: col, emissive: em, emissiveIntensity: 0.35, roughness: 0.18, metalness: 0.45 })
   );
-  disc.rotation.x = Math.PI / 2;
-  disc.castShadow = true;
-  g.add(disc);
+  gem.scale.set(0.75, 1.38, 0.52);
+  gem.castShadow = true;
+  g.add(gem);
   return g;
 }
 
@@ -149,6 +152,8 @@ export class WonderWorld3D {
     this.timeOfDay = "day";
     this.currentZone = "";
     this.heroTint = "#10b981";
+    this.weatherMode = "sunny";
+    this.weatherParticles = null;
 
     // Build Hero container (starts with lightweight placeholder, instantly upgrades to rigged GLB!)
     this.player = buildAdventureHero();
@@ -236,6 +241,8 @@ export class WonderWorld3D {
       }
       if (e.code === "KeyE") this.triggerWave();
       if (e.code === "KeyF") this.toggleHorseMount();
+      if (e.code === "KeyH") this.triggerFairyHint();
+      if (e.code === "KeyW" && e.altKey) this.cycleWeather();
       if (e.code === "KeyQ") this.cameraRig.yaw -= 0.25;
       if (e.code === "KeyR") this.cameraRig.yaw += 0.25;
       if (e.code === "KeyT" && this.callbacks.onCycleTimeKey) this.callbacks.onCycleTimeKey();
@@ -352,6 +359,58 @@ export class WonderWorld3D {
   toggleCameraZoom() {
     this.cameraRig.zoomMode = this.cameraRig.zoomMode === "normal" ? "wide" : "normal";
     return this.cameraRig.zoomMode;
+  }
+
+  setWeather(mode = "sunny") {
+    this.weatherMode = mode;
+    if (this.weatherParticles) {
+      this.scene.remove(this.weatherParticles.points);
+      this.weatherParticles = null;
+    }
+    if (mode === "sunny") return;
+
+    const count = mode === "rain" ? 320 : 220;
+    const geo = new THREE.BufferGeometry();
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = (Math.random() - 0.5) * 44;
+      arr[i * 3 + 1] = Math.random() * 18;
+      arr[i * 3 + 2] = (Math.random() - 0.5) * 44;
+    }
+    geo.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+    const color = mode === "rain" ? 0x7dd3fc : mode === "snow" ? 0xffffff : 0xf9a8d4;
+    const size = mode === "rain" ? 0.16 : mode === "snow" ? 0.26 : 0.28;
+    const mat = new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0.88 });
+    const points = new THREE.Points(geo, mat);
+    this.scene.add(points);
+    this.weatherParticles = { points, mode, count };
+  }
+
+  cycleWeather() {
+    const order = ["sunny", "rain", "sakura", "snow"];
+    const next = order[(order.indexOf(this.weatherMode) + 1) % order.length];
+    this.setWeather(next);
+    if (this.callbacks.onWeatherChange) this.callbacks.onWeatherChange(next);
+    return next;
+  }
+
+  triggerFairyHint() {
+    const px = this.player.root.position.x;
+    const pz = this.player.root.position.z;
+    const targets = [
+      ...this.koroks.filter((k) => !k.found).map((k) => ({ x: k.x, z: k.z, label: `🌰 呀哈哈精灵（${k.hint} · ${k.word}）`, en: `Hey! Listen! Look near the glowing leaf ring for ${k.word}!` })),
+      ...this.zeldaChests.filter((c) => !c.opened).map((c) => ({ x: c.x, z: c.z, label: `🎁 黄金宝箱（${c.word}）`, en: `Hey! Listen! Open the glowing treasure chest!` })),
+      ...(this.sheikahShrine && !this.sheikahShrine.unlocked ? [{ x: this.sheikahShrine.x, z: this.sheikahShrine.z, label: "🔮 东侧高地古代英语神庙", en: "Hey! Listen! Visit the glowing blue Shrine!" }] : []),
+    ];
+    if (!targets.length) {
+      if (this.callbacks.onFairyHint) this.callbacks.onFairyHint({ label: "🏆 全部海拉鲁秘宝已探索完毕！", en: "Amazing! You found every secret in Hyrule!" });
+      return;
+    }
+    targets.sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
+    const best = targets[0];
+    this.playerState.facing = Math.atan2(best.x - px, best.z - pz);
+    this.spawnJoyParticles(this.fairy.group.position.x, this.fairy.group.position.y + 0.3, this.fairy.group.position.z, "🧚");
+    if (this.callbacks.onFairyHint) this.callbacks.onFairyHint(best);
   }
 
   setTimeOfDay(mode = "day") {
@@ -1141,14 +1200,30 @@ export class WonderWorld3D {
     pipe.position.y = pipeY;
     this.worldGroup.add(pipe);
 
-    for (const [cx, cz] of [
-      [-4.0, 2.5], [-1.2, 2.5], [riverCenterX(5.5) - 2.2, 5.5], [riverCenterX(5.5), 5.5],
-      [riverCenterX(5.5) + 2.2, 5.5], [9.5, 2.0], [9.5, -1.2], [riverCenterX(-5.0), -5.0],
-    ]) {
+    // Interactive 3D Hyrule Crossroads Signpost ([0.4, 1.4])
+    if (!isSpace) {
+      const sign = new THREE.Group();
+      sign.position.set(0.4, Math.max(0, getTerrainHeight(0.4, 1.4, false)), 1.4);
+      const swood = new THREE.MeshStandardMaterial({ map: getWoodPlankTexture("#8b5a2b", 1, 2), roughness: 0.85 });
+      addToonMesh(sign, new THREE.CylinderGeometry(0.11, 0.14, 1.9, 8), swood, { pos: [0, 0.95, 0] });
+      addToonMesh(sign, new THREE.BoxGeometry(1.35, 0.36, 0.1), swood, { pos: [0.25, 1.65, 0], rot: [0, 0.15, 0] });
+      addToonMesh(sign, new THREE.BoxGeometry(1.25, 0.34, 0.1), swood, { pos: [-0.2, 1.25, 0], rot: [0, -0.25, 0] });
+      const sLbl = createTextSprite("🧭 神庙→ 瀑布↑", "#fef3c7", "#78350f", 32);
+      sLbl.position.set(0, 2.25, 0);
+      sLbl.scale.set(1.6, 0.42, 1);
+      sign.add(sLbl);
+      this.worldGroup.add(sign);
+    }
+
+    const coinSpots = [
+      [-4.0, 2.5, 1], [-1.2, 2.5, 1], [riverCenterX(5.5) - 2.2, 5.5, 5], [riverCenterX(5.5), 5.5, 1],
+      [riverCenterX(5.5) + 2.2, 5.5, 5], [9.5, 2.0, 1], [9.5, -1.2, 10], [riverCenterX(-5.0), -5.0, 5],
+    ];
+    for (const [cx, cz, val] of coinSpots) {
       const cy = Math.max(0, getTerrainHeight(cx, cz, isSpace));
-      const coin = createGoldCoin(cx, cy, cz);
+      const coin = createGoldCoin(cx, cy, cz, val);
       this.worldGroup.add(coin);
-      this.coins.push({ mesh: coin, collected: false });
+      this.coins.push({ mesh: coin, value: val, collected: false });
     }
 
     // 3. Detailed Theme Architecture
@@ -1749,12 +1824,31 @@ export class WonderWorld3D {
       this.camera.position.lerp(this.cameraRig.demoTarget, 0.08);
       this.camera.lookAt(this.cameraRig.demoLookAt);
     } else {
-      const dist = this.cameraRig.zoomMode === "wide" ? 13.6 : 9.1;
-      const camH = this.cameraRig.zoomMode === "wide" ? 7.8 : 5.15;
+      const dist = this.cameraRig.zoomMode === "wide" ? 13.6 : this.ridingHorse ? 10.4 : 9.1;
+      const camH = this.cameraRig.zoomMode === "wide" ? 7.8 : this.ridingHorse ? 5.6 : 5.15;
       this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, px + Math.sin(this.cameraRig.yaw) * dist, 0.08);
       this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, pz + Math.cos(this.cameraRig.yaw) * dist, 0.08);
       this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.playerState.y + camH, 0.08);
-      this.camera.lookAt(px, this.playerState.y + 0.52, pz - 2.1 * Math.cos(this.cameraRig.yaw));
+      this.camera.lookAt(px, this.playerState.y + (this.ridingHorse ? 0.95 : 0.52), pz - 2.1 * Math.cos(this.cameraRig.yaw));
+    }
+
+    // 2b. Animate Live 3D Dynamic Weather (Rain / Snow / Sakura Petals)!
+    if (this.weatherParticles) {
+      const { points, mode, count } = this.weatherParticles;
+      const posAttr = points.geometry.attributes.position;
+      const fallSpeed = mode === "rain" ? 18.0 : mode === "snow" ? 2.6 : 2.1;
+      for (let i = 0; i < count; i++) {
+        let wy = posAttr.getY(i) - fallSpeed * dt;
+        let wx = posAttr.getX(i) + (mode === "rain" ? -1.2 : Math.sin(t * 2 + i) * 1.4) * dt;
+        if (wy < 0) {
+          wy = 16 + Math.random() * 4;
+          wx = px + (Math.random() - 0.5) * 38;
+          posAttr.setZ(i, pz + (Math.random() - 0.5) * 38);
+        }
+        posAttr.setX(i, wx);
+        posAttr.setY(i, wy);
+      }
+      posAttr.needsUpdate = true;
     }
 
     // 3. Terrain & Wildlife Skeletal Animations
@@ -2024,7 +2118,7 @@ export class WonderWorld3D {
         c.collected = true;
         c.mesh.visible = false;
         this.spawnConfetti(c.mesh.position.x, c.mesh.position.y + 0.4, c.mesh.position.z);
-        if (this.callbacks.onCollectCoin) this.callbacks.onCollectCoin();
+        if (this.callbacks.onCollectCoin) this.callbacks.onCollectCoin(c.value || 1);
       }
     }
     for (const s of this.stars) {
