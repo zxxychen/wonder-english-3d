@@ -290,6 +290,8 @@ function createInstancedGrass(count = 1650) {
 export function buildOpenWorldTerrain(worldGroup, unit) {
   const isSpace = unit.theme === "space";
   const isSky = unit.theme === "sky";
+  const isOcean = unit.theme === "ocean";
+  const isCastle = unit.theme === "castle";
   const anim = {
     waterTex: null,
     fallTex: null,
@@ -304,9 +306,12 @@ export function buildOpenWorldTerrain(worldGroup, unit) {
     motes: null,
   };
 
-  // Real Physical Atmospheric Sky (Day/Sunset) OR Starry Space SkyDome
+  // Real Physical Atmospheric Sky (Day/Sunset) OR Starry Space / Turquoise Ocean SkyDome
   if (isSpace) {
     anim.skyDome = createSkyDomeMesh("#050816", "#1e1b4b", "#312e81");
+    worldGroup.add(anim.skyDome);
+  } else if (isOcean) {
+    anim.skyDome = createSkyDomeMesh("#042f4b", "#0284c7", "#5eead4");
     worldGroup.add(anim.skyDome);
   } else {
     anim.skyObj = createAtmosphericSky();
@@ -319,10 +324,10 @@ export function buildOpenWorldTerrain(worldGroup, unit) {
   const pos = terrainGeo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
 
-  const cGrass = new THREE.Color(isSpace ? "#312e81" : isSky ? "#d9b44a" : "#44a84c");
-  const cSunHill = new THREE.Color(isSpace ? "#4f46e5" : isSky ? "#f6d365" : "#67c155");
-  const cSand = new THREE.Color(isSpace ? "#1e1b4b" : isSky ? "#bae6fd" : "#dfb978");
-  const cRock = new THREE.Color(isSpace ? "#6366f1" : isSky ? "#fef3c7" : "#6b8262");
+  const cGrass = new THREE.Color(isSpace ? "#312e81" : isOcean ? "#e6c78c" : isSky ? "#d9b44a" : isCastle ? "#3ba35c" : "#44a84c");
+  const cSunHill = new THREE.Color(isSpace ? "#4f46e5" : isOcean ? "#2dd4bf" : isSky ? "#f6d365" : isCastle ? "#60b86d" : "#67c155");
+  const cSand = new THREE.Color(isSpace ? "#1e1b4b" : isOcean ? "#0e7490" : isSky ? "#bae6fd" : "#dfb978");
+  const cRock = new THREE.Color(isSpace ? "#6366f1" : isOcean ? "#0f766e" : isSky ? "#fef3c7" : isCastle ? "#7c6fa3" : "#6b8262");
   const tmpColor = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {

@@ -37,9 +37,19 @@ import {
 import {
   buildAdventureHero,
   buildCartoonNpc,
+  buildCompanionPet,
   buildFairyCompanion,
+  buildHeroAccessoryGroup,
   createSpeechBubbleSprite,
 } from "./world-characters.js";
+
+const HERO_CLASS_MODELS = {
+  ranger: ASSET_URLS.heroAdventurer,
+  mage: ASSET_URLS.npcMage,
+  knight: ASSET_URLS.npcKnight,
+  explorer: ASSET_URLS.npcRogue,
+  guardian: ASSET_URLS.npcBarbarian,
+};
 
 function createStarMesh(color = 0xfacc15) {
   const shape = new THREE.Shape();
@@ -152,6 +162,9 @@ export class WonderWorld3D {
     this.timeOfDay = "day";
     this.currentZone = "";
     this.heroTint = "#10b981";
+    this.avatarStyle = { heroClass: "ranger", tunicColor: "#10b981", hat: "none", backProp: "none", petType: "floppy", petName: "Floppy" };
+    this.heroAccessory = null;
+    this.pet = null;
     this.weatherMode = "sunny";
     this.weatherParticles = null;
 
@@ -161,9 +174,11 @@ export class WonderWorld3D {
     this.player.root.position.set(-2.6, 0, 4.2);
     this.scene.add(this.player.root);
     this.paraglider = this._createZeldaParaglider();
+    this.paraglider.userData.keepVisible = true;
     this.paraglider.visible = false;
     this.player.bodyGroup.add(this.paraglider);
     this._upgradeHeroToGlb();
+    this.setCompanionPet(this.avatarStyle.petType, this.avatarStyle.petName);
 
     this.fairy = buildFairyCompanion();
     this.scene.add(this.fairy.group);
@@ -210,19 +225,68 @@ export class WonderWorld3D {
   }
 
   async _upgradeHeroToGlb(customUrl = "") {
-    const urls = [customUrl, ASSET_URLS.heroAdventurer, ASSET_URLS.robotExpressive].filter(Boolean);
+    const classModel = HERO_CLASS_MODELS[this.avatarStyle?.heroClass] || ASSET_URLS.heroAdventurer;
+    const urls = [customUrl, classModel, ASSET_URLS.heroAdventurer, ASSET_URLS.robotExpressive].filter(Boolean);
     const rig = await loadRiggedModel(urls, { targetHeight: 2.15, tintColor: this.heroTint });
     if (!rig) return;
     // Remove older GLB if switching
     if (this.player.glbRig) {
       this.player.bodyGroup.remove(this.player.glbRig.group);
     }
-    // Hide primitive spheres/cylinders while keeping any sprite tag
+    // Hide primitive spheres/cylinders while keeping sprite tags, paraglider & wearable wardrobe accessories!
     this.player.bodyGroup.children.forEach((ch) => {
-      if (!ch.isSprite) ch.visible = false;
+      if (!ch.isSprite && !ch.userData?.keepVisible) ch.visible = false;
     });
     this.player.bodyGroup.add(rig.group);
     this.player.glbRig = rig;
+    if (this.ridingHorse) rig.group.position.y = 0.88;
+  }
+
+  applyAvatarStyle(style = {}) {
+    const merged = { ...this.avatarStyle, ...(style || {}) };
+    const needModelReload =
+      merged.heroClass !== this.avatarStyle.heroClass ||
+      merged.tunicColor !== this.avatarStyle.tunicColor;
+    this.avatarStyle = merged;
+    if (merged.tunicColor) {
+      this.heroTint = merged.tunicColor;
+      if (this.player.tunicMat) this.player.tunicMat.color.set(merged.tunicColor);
+    }
+    // Rebuild 3D Wearable Wardrobe Accessories (Hat + Back Prop)
+    if (this.heroAccessory?.group) {
+      this.player.bodyGroup.remove(this.heroAccessory.group);
+      this.heroAccessory = null;
+    }
+    this.heroAccessory = buildHeroAccessoryGroup(merged);
+    this.player.bodyGroup.add(this.heroAccessory.group);
+
+    // Rebuild 3D Companion Pet
+    this.setCompanionPet(merged.petType || "none", merged.petName || "Floppy");
+    if (needModelReload) {
+      this._upgradeHeroToGlb(this.currentUnit?.heroGlbUrl || "");
+    }
+  }
+
+  setCompanionPet(petType = "floppy", petName = "Floppy") {
+    if (this.pet?.root) {
+      this.scene.remove(this.pet.root);
+      this.pet = null;
+    }
+    if (!petType || petType === "none") return;
+    const petObj = buildCompanionPet(petType, petName);
+    if (!petObj) return;
+    const px = this.player?.root?.position?.x || -2.6;
+    const pz = this.player?.root?.position?.z || 4.2;
+    petObj.root.position.set(px - 1.45, this.playerState?.y || 0, pz + 0.9);
+    this.scene.add(petObj.root);
+    this.pet = petObj;
+  }
+
+  triggerPetCheer() {
+    if (!this.pet) return;
+    this.pet.cheerTimer = 1.6;
+    const p = this.pet.root.position;
+    this.spawnJoyParticles(p.x, p.y + 1.4, p.z, this.pet.petType === "floppy" ? "🐾" : "💖");
   }
 
   _bindEvents() {
@@ -279,7 +343,14 @@ export class WonderWorld3D {
     this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
 
-    // 0. Check click on the North Clearing KayKit Trickster!
+    // 0. Check click on Companion Pet -> pet cheers joyfully!
+    if (this.pet && this.raycaster.intersectObject(this.pet.root, true).length > 0) {
+      this.triggerPetCheer();
+      if (this.callbacks.onClickPet) this.callbacks.onClickPet(this.pet);
+      return;
+    }
+
+    // 0b. Check click on the North Clearing KayKit Trickster!
     if (this.trickster && this.tricksterEnabled) {
       if (this.raycaster.intersectObject(this.trickster.root, true).length > 0) {
         if (this.callbacks.onClickTrickster) this.callbacks.onClickTrickster();
@@ -415,7 +486,7 @@ export class WonderWorld3D {
 
   setTimeOfDay(mode = "day") {
     this.timeOfDay = mode;
-    if (this.currentUnit?.theme === "space") return;
+    if (this.currentUnit?.theme === "space" || this.currentUnit?.theme === "ocean") return;
 
     const presets = {
       day: { elev: 34, azim: 145, fog: "#87ceeb", fogDens: 0.0075, sunCol: 0xfff5db, sunInt: 1.25, hemiSky: 0x93c5fd, hemiGnd: 0x2e7d32, hemiInt: 0.45, lamp: 0.35, exp: 0.88 },
@@ -986,6 +1057,9 @@ export class WonderWorld3D {
       zoo: ASSET_URLS.tricksterRogue,
       space: ASSET_URLS.tricksterMage,
       dino: ASSET_URLS.tricksterRogue,
+      castle: ASSET_URLS.tricksterMage,
+      ocean: ASSET_URLS.tricksterRogue,
+      school: ASSET_URLS.tricksterMinion,
       home: ASSET_URLS.tricksterMinion,
     };
     const modelUrl = themeModelMap[unit.theme] || ASSET_URLS.tricksterMinion;
@@ -1141,7 +1215,11 @@ export class WonderWorld3D {
     this.endDemoFocus();
 
     const isSpace = unit.theme === "space";
-    this.scene.fog = new THREE.FogExp2(isSpace ? "#151538" : "#a7ddf7", isSpace ? 0.011 : 0.0088);
+    const isOcean = unit.theme === "ocean";
+    this.scene.fog = new THREE.FogExp2(
+      isSpace ? "#151538" : isOcean ? "#0ea5e9" : "#a7ddf7",
+      isSpace ? 0.011 : isOcean ? 0.013 : 0.0088
+    );
 
     // 1. Sculpted Rolling-Hill Terrain + Sunken Riverbed + Physical Sky
     this.terrainAnim = buildOpenWorldTerrain(this.worldGroup, unit);
@@ -1621,6 +1699,7 @@ export class WonderWorld3D {
     this.playerState.celebrateTimer = 2.0;
     if (this.player.glbRig) this.player.glbRig.anim.play("cheer", true);
     this.spawnConfetti(this.player.root.position.x, this.playerState.y + 2.3, this.player.root.position.z);
+    this.triggerPetCheer();
   }
 
   setNpcEmotion(npcId, emotion = "happy") {
@@ -1818,6 +1897,62 @@ export class WonderWorld3D {
     this.fairy.group.position.lerp(new THREE.Vector3(px + 0.95 + Math.cos(t * 2.1) * 0.35, this.playerState.y + 2.35 + Math.sin(t * 3.8) * 0.18, pz + Math.sin(t * 2.1) * 0.35), 0.12);
     this.fairy.lw.rotation.y = Math.sin(t * 26) * 0.75;
     this.fairy.rw.rotation.y = -Math.sin(t * 26) * 0.75;
+
+    // Animate 3D Wearable Wardrobe Accessories (Fairy Wings, Glowing Magic Key, Cape, Halo)
+    if (this.heroAccessory) {
+      const acc = this.heroAccessory;
+      if (acc.wings) {
+        acc.wings.lw.rotation.y = Math.sin(t * 14) * 0.45;
+        acc.wings.rw.rotation.y = -Math.sin(t * 14) * 0.45;
+      }
+      if (acc.magicKey) {
+        acc.magicKey.position.y = 1.48 + Math.sin(t * 3.2) * 0.09;
+        acc.magicKey.rotation.y = Math.sin(t * 1.8) * 0.25;
+      }
+      if (acc.cape) {
+        acc.cape.rotation.x = moving ? 0.24 + Math.sin(t * 10) * 0.1 : Math.sin(t * 2.4) * 0.04;
+      }
+      if (acc.halo) {
+        acc.halo.rotation.z = t * 1.4;
+      }
+    }
+
+    // Animate Living 3D Companion Pet (Floppy Dog / Cat / Baby Dragon / Snowy Owl) following Hero!
+    if (this.pet) {
+      const pet = this.pet;
+      const sideX = px - Math.cos(this.playerState.facing) * 1.45 - Math.sin(this.playerState.facing) * 0.85;
+      const sideZ = pz + Math.sin(this.playerState.facing) * 1.45 - Math.cos(this.playerState.facing) * 0.85;
+      const petGroundY = Math.max(0, getTerrainHeight(sideX, sideZ, isSpace));
+      const targetY = pet.isFlying ? Math.max(petGroundY, this.playerState.y) + 1.05 + Math.sin(t * 3.6) * 0.22 : petGroundY;
+      const curPos = pet.root.position;
+      const dx = sideX - curPos.x;
+      const dz = sideZ - curPos.z;
+      const pDist = Math.hypot(dx, dz);
+      curPos.x = THREE.MathUtils.lerp(curPos.x, sideX, pDist > 4 ? 0.14 : 0.08);
+      curPos.z = THREE.MathUtils.lerp(curPos.z, sideZ, pDist > 4 ? 0.14 : 0.08);
+      curPos.y = THREE.MathUtils.lerp(curPos.y, targetY, 0.14);
+
+      if (pet.cheerTimer > 0) {
+        pet.cheerTimer -= dt;
+        pet.body.position.y = Math.abs(Math.sin(t * 14)) * 0.55;
+        pet.body.rotation.y += dt * 7.5;
+      } else {
+        pet.body.position.y = !pet.isFlying && pDist > 0.28 ? Math.abs(Math.sin(t * 13)) * 0.18 : 0;
+        const desiredYaw = pDist > 0.35 ? Math.atan2(dx, dz) : this.playerState.facing;
+        pet.body.rotation.y = THREE.MathUtils.lerp(pet.body.rotation.y, desiredYaw, 0.12);
+      }
+      if (pet.tail) pet.tail.rotation.y = Math.sin(t * (pet.cheerTimer > 0 ? 22 : 9)) * 0.45;
+      if (pet.leftWing && pet.rightWing) {
+        pet.leftWing.rotation.z = Math.sin(t * 14) * 0.55;
+        pet.rightWing.rotation.z = -Math.sin(t * 14) * 0.55;
+      }
+      if (pet.legs?.length) {
+        const swing = pDist > 0.28 ? Math.sin(t * 14) * 0.55 : 0;
+        pet.legs.forEach((lg, idx) => {
+          lg.rotation.x = idx % 2 === 0 ? swing : -swing;
+        });
+      }
+    }
 
     // 2. Cinematic Over-the-Shoulder Nintendo Follow Camera OR Demo Framing
     if (this.cameraRig.demoTarget && this.cameraRig.demoLookAt) {

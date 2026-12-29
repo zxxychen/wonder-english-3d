@@ -536,6 +536,167 @@ export function buildThemeArchitecture(worldGroup, unit) {
         },
       });
     }
+  } else if (theme === "castle") {
+    // 🏰 OXFORD READING TREE — THE MAGIC KEY CASTLE!
+    const castle = new THREE.Group();
+    castle.position.set(-5.8, 0, -9.2);
+    const stone = new THREE.MeshStandardMaterial({ map: getCobbleTexture(4), color: 0xf1f5f9, roughness: 0.82 });
+    const spireMat = toonMat(0x7c3aed);
+    const goldMat = toonMat(0xfacc15, { emissive: 0xd97706, emissiveIntensity: 0.32, metalness: 0.45, roughness: 0.28 });
+    const portalMat = toonMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.85 });
+
+    // Central keep & arched glowing Magic Key gate
+    addToonMesh(castle, new THREE.BoxGeometry(6.8, 4.6, 3.8), stone, { pos: [0, 2.3, 0] });
+    addToonMesh(castle, new THREE.CylinderGeometry(1.15, 1.15, 0.35, 18), portalMat, { pos: [0, 1.65, 1.92], rot: [Math.PI / 2, 0, 0], castShadow: false });
+    addToonMesh(castle, new THREE.BoxGeometry(2.3, 1.65, 0.36), portalMat, { pos: [0, 0.82, 1.92], castShadow: false });
+    addToonMesh(castle, new THREE.TorusGeometry(1.3, 0.16, 8, 22, Math.PI), goldMat, { pos: [0, 1.65, 2.02] });
+
+    // Twin fairy-tale turrets + central tall spire + fluttering royal pennants
+    for (const [tx, th, rad] of [[-3.3, 6.2, 1.28], [3.3, 6.2, 1.28], [0, 7.8, 1.48]]) {
+      addToonMesh(castle, new THREE.CylinderGeometry(rad * 0.92, rad, th, 14), stone, { pos: [tx, th / 2, 0] });
+      addToonMesh(castle, new THREE.ConeGeometry(rad * 1.22, 2.6, 14), spireMat, { pos: [tx, th + 1.3, 0] });
+      addToonMesh(castle, new THREE.CylinderGeometry(0.04, 0.04, 1.1, 6), goldMat, { pos: [tx, th + 2.9, 0] });
+      addToonMesh(castle, new THREE.BoxGeometry(0.75, 0.32, 0.06), toonMat(0xf43f5e), { pos: [tx + 0.38, th + 3.2, 0] });
+      const win = addToonMesh(castle, new THREE.BoxGeometry(0.55, 0.82, 0.16), toonMat(0xfef08a, { emissive: 0xfbbf24, emissiveIntensity: 0.75 }), { pos: [tx, th * 0.65, rad * 0.92], castShadow: false });
+      animated.lampBulbs.push(win);
+    }
+    worldGroup.add(castle);
+
+    // Floating Giant Spinning Golden MAGIC KEY Monument (Oxford Reading Tree Centerpiece!)
+    const magicKeyPedestal = new THREE.Group();
+    magicKeyPedestal.position.set(10.8, 0, -8.8);
+    addToonMesh(magicKeyPedestal, new THREE.CylinderGeometry(1.5, 1.85, 0.6, 12), stone, { pos: [0, 0.3, 0] });
+    addToonMesh(magicKeyPedestal, new THREE.TorusGeometry(1.55, 0.1, 8, 24), goldMat, { pos: [0, 0.62, 0], rot: [Math.PI / 2, 0, 0] });
+    const bigKey = new THREE.Group();
+    bigKey.position.set(0, 2.65, 0);
+    addToonMesh(bigKey, new THREE.TorusGeometry(0.68, 0.15, 10, 24), goldMat, { pos: [0, 0.85, 0] });
+    addToonMesh(bigKey, new THREE.CylinderGeometry(0.14, 0.14, 1.95, 12), goldMat, { pos: [0, -0.5, 0] });
+    addToonMesh(bigKey, new THREE.BoxGeometry(0.58, 0.22, 0.16), goldMat, { pos: [0.32, -0.95, 0] });
+    addToonMesh(bigKey, new THREE.BoxGeometry(0.42, 0.2, 0.16), goldMat, { pos: [0.24, -1.32, 0] });
+    magicKeyPedestal.add(bigKey);
+    const keySign = createTextSprite("🗝️ The Magic Key", "#fef9c3", "#78350f", 38);
+    keySign.position.set(0, 4.65, 0);
+    keySign.scale.set(2.3, 0.58, 1);
+    magicKeyPedestal.add(keySign);
+    worldGroup.add(magicKeyPedestal);
+    animated.creatures.push({
+      update: (t) => {
+        bigKey.rotation.y = t * 1.4;
+        bigKey.position.y = 2.65 + Math.sin(t * 2.4) * 0.32;
+      },
+    });
+  } else if (theme === "ocean") {
+    // 🐠 UNDERSEA CORAL KINGDOM!
+    const coralPalette = [0xf472b6, 0xf97316, 0xa855f7, 0x38bdf8, 0xfacc15];
+    // Vibrant Branching Coral Reefs around village & east plaza
+    for (const [cx, cz, idx] of [[-8.6, -7.8, 0], [-4.2, -9.8, 1], [-10.8, -2.6, 2], [11.2, -9.2, 3], [14.4, -5.2, 4], [-7.5, 4.8, 0], [9.5, 4.6, 1]]) {
+      const coral = new THREE.Group();
+      coral.position.set(cx, 0, cz);
+      const col = toonMat(coralPalette[idx % coralPalette.length], { emissive: coralPalette[idx % coralPalette.length], emissiveIntensity: 0.12 });
+      for (let b = 0; b < 5; b++) {
+        const a = (b / 5) * Math.PI * 2;
+        const h = 1.4 + (b % 3) * 0.65;
+        addToonMesh(coral, new THREE.CapsuleGeometry(0.24, h, 6, 10), col, { pos: [Math.cos(a) * 0.55, h * 0.5, Math.sin(a) * 0.55], rot: [Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35] });
+      }
+      worldGroup.add(coral);
+    }
+
+    // Giant Opening Pearl Clam Shell with Glowing Pearl!
+    const clam = new THREE.Group();
+    clam.position.set(-5.8, 0.1, -8.2);
+    const shellMat = toonMat(0xfda4af, { roughness: 0.45 });
+    addToonMesh(clam, new THREE.SphereGeometry(2.1, 16, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), shellMat, { pos: [0, 1.0, 0], scale: [1.2, 0.55, 1.0] });
+    const topShell = new THREE.Group();
+    topShell.position.set(0, 1.05, -1.7);
+    addToonMesh(topShell, new THREE.SphereGeometry(2.1, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), shellMat, { pos: [0, 0, 1.7], scale: [1.2, 0.55, 1.0] });
+    clam.add(topShell);
+    const pearl = addToonMesh(clam, new THREE.SphereGeometry(0.68, 16, 14), toonMat(0xffffff, { emissive: 0xbae6fd, emissiveIntensity: 0.65, roughness: 0.12 }), { pos: [0, 1.25, 0] });
+    worldGroup.add(clam);
+
+    // Animated Swimming Tropical Clownfish & Blue Tang School + Swaying Kelp + Rising Bubbles!
+    const fishList = [];
+    for (let i = 0; i < 8; i++) {
+      const fg = new THREE.Group();
+      const fCol = i % 2 === 0 ? 0xf97316 : 0x38bdf8;
+      addToonMesh(fg, new THREE.SphereGeometry(0.32, 10, 8), toonMat(fCol), { scale: [0.7, 0.9, 1.55] });
+      addToonMesh(fg, new THREE.ConeGeometry(0.24, 0.42, 4), toonMat(0xfef08a), { pos: [0, 0, -0.58], rot: [Math.PI / 2, 0, 0] });
+      worldGroup.add(fg);
+      fishList.push({ g: fg, rad: 6.5 + (i % 3) * 3.2, y: 2.8 + (i % 4) * 0.95, spd: 0.42 + (i % 3) * 0.14, phase: i * 0.85 });
+    }
+    const bubbles = [];
+    for (let i = 0; i < 14; i++) {
+      const bm = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14 + (i % 3) * 0.08, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55 })
+      );
+      const bx = -10 + (i % 7) * 3.8;
+      const bz = -9 + Math.floor(i / 7) * 10;
+      bm.position.set(bx, 0.5 + (i % 5) * 1.4, bz);
+      worldGroup.add(bm);
+      bubbles.push({ m: bm, bx, bz, off: i * 0.4 });
+    }
+    animated.creatures.push({
+      update: (t) => {
+        topShell.rotation.x = -0.52 - Math.sin(t * 1.1) * 0.22;
+        pearl.position.y = 1.28 + Math.sin(t * 2.2) * 0.12;
+        for (const f of fishList) {
+          const ang = t * f.spd + f.phase;
+          f.g.position.set(Math.cos(ang) * f.rad, f.y + Math.sin(t * 2 + f.phase) * 0.35, -3 + Math.sin(ang) * f.rad * 0.72);
+          f.g.rotation.y = -ang;
+        }
+        for (const b of bubbles) {
+          b.m.position.y = 0.6 + ((t * 1.4 + b.off) % 8.5);
+          b.m.position.x = b.bx + Math.sin(t * 2.4 + b.off) * 0.28;
+        }
+      },
+    });
+  } else if (theme === "school") {
+    // 🏫 OXFORD READING TREE — SUNSHINE ENGLISH SCHOOL CAMPUS!
+    const school = new THREE.Group();
+    school.position.set(-5.8, 0, -9.2);
+    const brick = toonMat(0xef4444);
+    const cream = toonMat(0xfffbeb);
+    const roof = new THREE.MeshStandardMaterial({ map: getShingleTexture("#2563eb", 3, 2), roughness: 0.72 });
+    addToonMesh(school, new THREE.BoxGeometry(7.6, 4.0, 3.8), cream, { pos: [0, 2.0, 0] });
+    addToonMesh(school, new THREE.BoxGeometry(7.8, 0.9, 4.0), brick, { pos: [0, 0.45, 0] });
+    addToonMesh(school, new THREE.ConeGeometry(5.6, 2.2, 4), roof, { pos: [0, 5.1, 0], rot: [0, Math.PI / 4, 0] });
+    // School Clock Tower + Golden Bell!
+    addToonMesh(school, new THREE.BoxGeometry(1.7, 2.2, 1.7), cream, { pos: [0, 6.4, 0] });
+    addToonMesh(school, new THREE.ConeGeometry(1.4, 1.4, 4), roof, { pos: [0, 8.2, 0], rot: [0, Math.PI / 4, 0] });
+    addToonMesh(school, new THREE.CylinderGeometry(0.55, 0.55, 0.14, 16), toonMat(0xffffff), { pos: [0, 6.5, 0.88], rot: [Math.PI / 2, 0, 0] });
+    const door = addToonMesh(school, new THREE.BoxGeometry(1.5, 2.2, 0.2), woodMat, { pos: [0, 1.1, 1.92] });
+    const sBoard = createTextSprite("🏫 Sunshine School", "#dbeafe", "#1e3a8a", 36);
+    sBoard.position.set(0, 3.45, 2.05);
+    sBoard.scale.set(3.2, 0.72, 1);
+    school.add(sBoard);
+    for (const wx of [-2.4, 2.4]) {
+      const win = addToonMesh(school, new THREE.BoxGeometry(1.15, 1.15, 0.16), toonMat(0xfef08a, { emissive: 0xfbbf24, emissiveIntensity: 0.6 }), { pos: [wx, 2.2, 1.92], castShadow: false });
+      animated.lampBulbs.push(win);
+    }
+    worldGroup.add(school);
+
+    // Outdoor Chalkboard Easel + Colorful Desks + Playground Slide!
+    const chalk = new THREE.Group();
+    chalk.position.set(-10.2, 0, -3.4);
+    chalk.rotation.y = 0.45;
+    addToonMesh(chalk, new THREE.BoxGeometry(2.6, 1.8, 0.16), new THREE.MeshStandardMaterial({ map: getChalkboardSignTexture("A B C · Read!", "Good Morning!"), roughness: 0.88 }), { pos: [0, 1.6, 0] });
+    for (const lx of [-1.0, 1.0]) addToonMesh(chalk, new THREE.CylinderGeometry(0.08, 0.08, 1.5, 8), woodMat, { pos: [lx, 0.75, 0] });
+    worldGroup.add(chalk);
+
+    // Sunny Playground Slide in East Lawn!
+    const slide = new THREE.Group();
+    slide.position.set(11.4, 0, -8.8);
+    addToonMesh(slide, new THREE.BoxGeometry(1.5, 2.2, 1.5), toonMat(0x3b82f6), { pos: [0, 1.1, 0] });
+    addToonMesh(slide, new THREE.BoxGeometry(1.1, 0.14, 3.4), toonMat(0xfacc15), { pos: [0, 1.15, 2.1], rot: [0.64, 0, 0] });
+    // Red & white giant soccer ball!
+    const ball = addToonMesh(worldGroup, new THREE.SphereGeometry(0.55, 14, 12), toonMat(0xffffff), { pos: [9.8, 0.55, -5.6] });
+    worldGroup.add(slide);
+    animated.creatures.push({
+      update: (t) => {
+        ball.rotation.x = t * 1.4;
+        ball.position.x = 9.8 + Math.sin(t * 1.2) * 0.45;
+      },
+    });
   } else {
     // Home / Park: Half-Timbered Hateno Cottage + Rainbow Arch + Wishing Well + Campfire!
     const cottage = createStorybookCottage(-6.2, -8.8, 0.18);

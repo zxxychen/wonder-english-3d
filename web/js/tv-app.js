@@ -114,6 +114,15 @@ const els = {
   eyeCareFinishBtn: document.getElementById("eyecare-finish-btn"),
   eyeCareExtendBtn: document.getElementById("eyecare-extend-btn"),
   demoPlayBtn: document.getElementById("demo-play-btn"),
+  wardrobeBtn: document.getElementById("wardrobe-btn"),
+  wardrobeModal: document.getElementById("wardrobe-modal"),
+  closeWardrobeBtn: document.getElementById("close-wardrobe-btn"),
+  wdHeroClass: document.getElementById("wd-hero-class"),
+  wdHat: document.getElementById("wd-hat"),
+  wdBackProp: document.getElementById("wd-back-prop"),
+  wdPetType: document.getElementById("wd-pet-type"),
+  wdPetName: document.getElementById("wd-pet-name"),
+  wdSaveBtn: document.getElementById("wd-save-btn"),
   compendiumBtn: document.getElementById("compendium-btn"),
   compendiumModal: document.getElementById("compendium-modal"),
   closeCompendiumBtn: document.getElementById("close-compendium-btn"),
@@ -354,6 +363,36 @@ function getThemeTricksterProfile() {
       l2Tpl: (w) => `Look at the ${w} in the sky!`,
       l3Tpl: (w) => `I love gliding near the bright ${w} today!`,
       questAlert: "✨ 剧情解锁：北崖云端的调皮风灵借走了彩虹星！点击前往用英语感化它 →",
+    };
+  }
+  if (th === "castle") {
+    return {
+      name: "城堡调皮小魔法师",
+      enName: "Castle Trickster",
+      intro: "Hehe! I borrowed the magic box! Say the magic word to share it with Floppy!",
+      l2Tpl: (w) => `Look at the magic ${w}!`,
+      l3Tpl: (w) => `Open the magic box and share the ${w} with Floppy!`,
+      questAlert: "✨ 牛津树剧情：北崖城堡的小魔法师藏起了魔法盒！点击前往用英语感化它 →",
+    };
+  }
+  if (th === "ocean") {
+    return {
+      name: "珊瑚礁调皮泡泡怪",
+      enName: "Coral Trickster",
+      intro: "Blub blub! Catch my shiny sea bubble and say the ocean word!",
+      l2Tpl: (w) => `Look at the ${w} in the ocean!`,
+      l3Tpl: (w) => `Swim with the friendly ${w} in the blue ocean!`,
+      questAlert: "✨ 海底剧情：北侧珊瑚洞的泡泡精灵藏起了大珍珠！点击前往用英语感化它 →",
+    };
+  }
+  if (th === "school") {
+    return {
+      name: "校园调皮粉笔精灵",
+      enName: "Chalk Trickster",
+      intro: "Hehe! Say the school word to bounce the golden eraser bubble!",
+      l2Tpl: (w) => `I have a ${w} at school!`,
+      l3Tpl: (w) => `Let's read and share the ${w} at school together!`,
+      questAlert: "✨ 校园剧情：操场北侧的调皮小精灵藏起了故事书！点击前往用英语感化它 →",
     };
   }
   return {
@@ -1751,8 +1790,10 @@ async function applyChildProfile(childId) {
     if (u.id === child.activeUnitId) opt.selected = true;
     els.unitSelect.appendChild(opt);
   }
-  if (world && child.avatarStyle?.tunicColor) world.setHeroColors(child.avatarStyle.tunicColor);
-  if (world) world.setTricksterEnabled(state.tricksterEnabled);
+  if (world) {
+    world.applyAvatarStyle(child.avatarStyle || {});
+    world.setTricksterEnabled(state.tricksterEnabled);
+  }
   loadUnit(child.activeUnitId || state.units[0]?.id);
   startEyeCareTimer(child.eyeCareMinutes || 15);
   showPraise(`欢迎 ${child.childName} 进入开放世界！先听小伙伴示范哦~`);
@@ -1830,6 +1871,18 @@ async function init() {
       exitShadowMode();
       selectNpc(npc, true);
       showPraise(`已选择 ${npc.name}！快来打招呼吧~`);
+    },
+    onClickPet: (pet) => {
+      sfx.playStarFanfare();
+      const pName = pet?.petName || "Floppy";
+      const line =
+        pet?.petType === "floppy"
+          ? `Woof woof! Hi! I am ${pName}! Let's go on a magic adventure!`
+          : pet?.petType === "cat"
+            ? `Meow! I am ${pName}! Let's speak English together!`
+            : `Yay! I am ${pName}! You are an awesome English hero!`;
+      showPraise(`🐾 ${pName} 开心地转圈欢呼！`);
+      speakEnglish(line, 0.88, 1.18, null, "bunny");
     },
     onCycleTimeKey: () => cycleTimeMode(),
     onZoneChange: (zoneLabel) => {
@@ -1993,6 +2046,70 @@ async function init() {
   };
 
   els.demoPlayBtn.onclick = () => startPeerDemoTheater(true);
+  if (els.wardrobeBtn && els.wardrobeModal) {
+    let draftStyle = { heroClass: "ranger", tunicColor: "#10b981", hat: "none", backProp: "none", petType: "floppy", petName: "Floppy" };
+    const syncSwatches = () => {
+      document.querySelectorAll(".wd-swatch").forEach((sw) => {
+        const active = (sw.dataset.color || "").toLowerCase() === (draftStyle.tunicColor || "").toLowerCase();
+        sw.style.boxShadow = active ? "0 0 0 3px #1d4ed8" : "0 0 0 2px #cbd5e1";
+        sw.style.transform = active ? "scale(1.16)" : "scale(1)";
+      });
+    };
+    const previewWardrobe = () => {
+      draftStyle = {
+        ...draftStyle,
+        heroClass: els.wdHeroClass?.value || "ranger",
+        hat: els.wdHat?.value || "none",
+        backProp: els.wdBackProp?.value || "none",
+        petType: els.wdPetType?.value || "floppy",
+        petName: (els.wdPetName?.value || "").trim() || "Floppy",
+      };
+      world?.applyAvatarStyle(draftStyle);
+      world?.triggerPetCheer();
+    };
+    els.wardrobeBtn.onclick = () => {
+      draftStyle = {
+        heroClass: "ranger",
+        tunicColor: "#10b981",
+        hat: "none",
+        backProp: "none",
+        petType: "floppy",
+        petName: "Floppy",
+        ...(state.currentChild?.avatarStyle || {}),
+      };
+      if (els.wdHeroClass) els.wdHeroClass.value = draftStyle.heroClass;
+      if (els.wdHat) els.wdHat.value = draftStyle.hat;
+      if (els.wdBackProp) els.wdBackProp.value = draftStyle.backProp;
+      if (els.wdPetType) els.wdPetType.value = draftStyle.petType;
+      if (els.wdPetName) els.wdPetName.value = draftStyle.petName;
+      syncSwatches();
+      els.wardrobeModal.classList.add("open");
+    };
+    els.closeWardrobeBtn.onclick = () => els.wardrobeModal.classList.remove("open");
+    [els.wdHeroClass, els.wdHat, els.wdBackProp, els.wdPetType].forEach((sel) => sel?.addEventListener("change", previewWardrobe));
+    els.wdPetName?.addEventListener("change", previewWardrobe);
+    document.querySelectorAll(".wd-swatch").forEach((sw) => {
+      sw.onclick = () => {
+        draftStyle.tunicColor = sw.dataset.color;
+        syncSwatches();
+        previewWardrobe();
+      };
+    });
+    els.wdSaveBtn.onclick = async () => {
+      previewWardrobe();
+      if (state.currentChild) {
+        state.currentChild.avatarStyle = { ...draftStyle };
+        await fetch("/api/children", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: state.currentChild.id, avatarStyle: draftStyle }),
+        });
+      }
+      sfx.playStarFanfare();
+      showPraise(`👗 专属新造型 & 宠物「${draftStyle.petName}」已保存！`);
+      els.wardrobeModal.classList.remove("open");
+    };
+  }
   if (els.compendiumBtn) els.compendiumBtn.onclick = () => openHyruleCompendium();
   if (els.closeCompendiumBtn) els.closeCompendiumBtn.onclick = () => els.compendiumModal.classList.remove("open");
   if (els.horseMountBtn) els.horseMountBtn.onclick = () => world?.toggleHorseMount();

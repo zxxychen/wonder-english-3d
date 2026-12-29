@@ -42,14 +42,27 @@
             每个月提交孩子学校在学的英语课本单元和近期喜欢的卡通主题，1v1 英语顾问将为您定制专属 3D 游戏世界并直接热推送到客厅电视！
           </p>
           <form id="monthly-req-form">
+            <div class="form-group" style="background:#f5f3ff;padding:10px 12px;border-radius:12px;border:1px solid #ddd6fe;">
+              <label style="color:#5b21b6;">📚 一键套用「牛津阅读树 ORT」定制试跑模板（选填）</label>
+              <select class="form-control" id="ort-template-select">
+                <option value="">-- 手动填写或点选牛津树经典绘本一键填充 --</option>
+                <option value="ort_magic_key">🗝️ 牛津树 Stage 2: The Magic Key (魔法钥匙城堡)</option>
+                <option value="ort_school">🏫 牛津树 Stage 1+: At School (阳光校园课堂)</option>
+                <option value="ort_ocean">🐠 牛津树 Stage 3: Under the Sea (珊瑚海底王国)</option>
+                <option value="ort_floppy">🐶 牛津树 Stage 2: Floppy's Adventure (海拉鲁草坪探险)</option>
+              </select>
+            </div>
             <div class="grid-2" style="gap:10px;">
               <div class="form-group">
                 <label>定制月份</label>
-                <input class="form-control" id="r-month" value="2027-01" required />
+                <input class="form-control" id="r-month" value="2027-02" required />
               </div>
               <div class="form-group">
                 <label>孩子喜欢的 3D 场景风格</label>
                 <select class="form-control" id="r-theme">
+                  <option value="castle">🏰 魔法钥匙城堡 (Magic Castle · 牛津树推荐)</option>
+                  <option value="ocean">🐠 珊瑚海底王国 (Undersea Coral Kingdom)</option>
+                  <option value="school">🏫 阳光英语校园 (Sunshine School)</option>
                   <option value="sky">☁️ 天空神殿岛 (Sky Island)</option>
                   <option value="dino">🦖 恐龙火山探险谷 (Dino Volcano)</option>
                   <option value="space">🚀 马里奥银河太空 (Space Galaxy)</option>
@@ -108,6 +121,9 @@
             <div class="form-group">
               <label>3D 场景风格主题</label>
               <select class="form-control" id="u-theme">
+                <option value="castle">🏰 魔法钥匙城堡 (Magic Castle)</option>
+                <option value="ocean">🐠 珊瑚海底王国 (Undersea Kingdom)</option>
+                <option value="school">🏫 阳光英语校园 (Sunshine School)</option>
                 <option value="market">🍎 阳光集市 / 商店风</option>
                 <option value="zoo">🐼 快乐动物园风</option>
                 <option value="sky">☁️ 天空神殿岛 (Sky Island)</option>
@@ -162,6 +178,50 @@
               <option value="L2">L2 进阶 (6–9岁 A1) — 最多3句 / 单句≤10词 / 0.88x语速</option>
               <option value="L3">L3 流利 (9–12岁 A2) — 最多4句 / 单句≤15词 / 1.0x自然语速</option>
             </select>
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>👗 3D 主角形象</label>
+              <select class="form-control" id="cfg-hero-class">
+                <option value="ranger">🧝 林克游侠</option>
+                <option value="mage">🧙 魔法小巫师</option>
+                <option value="knight">🛡️ 勇气小骑士</option>
+                <option value="explorer">🧭 探险家</option>
+                <option value="guardian">🦁 力量勇士</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>🐾 3D 宠物跟班</label>
+              <select class="form-control" id="cfg-pet-type">
+                <option value="floppy">🐶 Floppy 黄金小狗</option>
+                <option value="cat">🐱 橘猫小助手</option>
+                <option value="dragon">🐉 迷你小飞龙</option>
+                <option value="owl">🦉 魔法雪鸮</option>
+                <option value="none">暂不携带</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+              <label>👑 3D 头饰</label>
+              <select class="form-control" id="cfg-hat">
+                <option value="none">默认无</option>
+                <option value="wizard">🎩 星辰魔法帽</option>
+                <option value="crown">👑 黄金王冠</option>
+                <option value="ears">🐰 萌兔耳</option>
+                <option value="halo">😇 天使光环</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>🪽 3D 背部神器</label>
+              <select class="form-control" id="cfg-back-prop">
+                <option value="none">默认无</option>
+                <option value="magic_key">🗝️ 牛津树魔法钥匙</option>
+                <option value="wings">🪽 精灵翅膀</option>
+                <option value="cape">🦸 勇者披风</option>
+                <option value="backpack">🎒 校园小书包</option>
+              </select>
+            </div>
           </div>
           <div class="grid-2" style="gap:10px;">
             <div class="form-group">

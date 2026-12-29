@@ -393,3 +393,279 @@ export function buildCartoonNpc(npcData) {
     lookTarget: null,
   };
 }
+
+/**
+ * 3D Wearable Hero Accessories (Hats & Back Props) that snap cleanly onto any KayKit Adventurer GLB!
+ * Supported hats: "none" | "crown" | "wizard" | "ears" | "halo"
+ * Supported backProps: "none" | "cape" | "wings" | "backpack" | "magic_key"
+ */
+export function buildHeroAccessoryGroup(style = {}) {
+  const group = new THREE.Group();
+  group.userData.keepVisible = true;
+  const hat = style.hat || "none";
+  const backProp = style.backProp || "none";
+  const accentHex = style.tunicColor || "#10b981";
+  const animRefs = { group, wings: null, magicKey: null, cape: null, halo: null };
+
+  // --- HEADWEAR (Mounted cleanly above KayKit ~2.15m character head!) ---
+  if (hat === "crown") {
+    const crown = new THREE.Group();
+    crown.position.set(0, 2.22, 0.02);
+    const gold = toonMat(0xfacc15, { emissive: 0xd97706, emissiveIntensity: 0.25, metalness: 0.5, roughness: 0.25 });
+    addToonMesh(crown, new THREE.CylinderGeometry(0.28, 0.24, 0.16, 12), gold, { pos: [0, 0, 0] });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      addToonMesh(crown, new THREE.ConeGeometry(0.065, 0.2, 5), gold, { pos: [Math.cos(a) * 0.24, 0.14, Math.sin(a) * 0.24] });
+    }
+    addToonMesh(crown, new THREE.OctahedronGeometry(0.075, 0), toonMat(0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.6 }), { pos: [0, 0.04, 0.27] });
+    group.add(crown);
+  } else if (hat === "wizard") {
+    const wiz = new THREE.Group();
+    wiz.position.set(0, 2.18, -0.02);
+    const hatMat = toonMat(0x6d28d9, { roughness: 0.6 });
+    const bandMat = toonMat(0xfacc15, { emissive: 0xf59e0b, emissiveIntensity: 0.35 });
+    addToonMesh(wiz, new THREE.CylinderGeometry(0.54, 0.56, 0.06, 18), hatMat, { pos: [0, 0, 0] });
+    addToonMesh(wiz, new THREE.CylinderGeometry(0.29, 0.31, 0.11, 14), bandMat, { pos: [0, 0.08, 0] });
+    addToonMesh(wiz, new THREE.ConeGeometry(0.32, 0.72, 14), hatMat, { pos: [0, 0.44, -0.04], rot: [-0.22, 0, 0] });
+    addToonMesh(wiz, new THREE.OctahedronGeometry(0.09, 0), bandMat, { pos: [0, 0.78, -0.14] });
+    group.add(wiz);
+  } else if (hat === "ears") {
+    const ears = new THREE.Group();
+    ears.position.set(0, 2.2, 0.02);
+    const fur = toonMat(0xfffbeb);
+    const pink = toonMat(0xf9a8d4);
+    for (const side of [-1, 1]) {
+      addToonMesh(ears, new THREE.CapsuleGeometry(0.09, 0.44, 6, 10), fur, { pos: [side * 0.2, 0.24, 0], rot: [0, 0, side * -0.18] });
+      addToonMesh(ears, new THREE.CapsuleGeometry(0.048, 0.32, 4, 8), pink, { pos: [side * 0.2, 0.24, 0.055], rot: [0, 0, side * -0.18] });
+    }
+    group.add(ears);
+  } else if (hat === "halo") {
+    const halo = addToonMesh(
+      group,
+      new THREE.TorusGeometry(0.34, 0.042, 8, 24),
+      toonMat(0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.85 }),
+      { pos: [0, 2.48, 0], rot: [Math.PI / 2, 0, 0], castShadow: false }
+    );
+    animRefs.halo = halo;
+  }
+
+  // --- BACK PROPS (Cape / Animated Fairy Wings / School Backpack / ORT Glowing Magic Key!) ---
+  if (backProp === "cape") {
+    const cape = new THREE.Group();
+    cape.position.set(0, 1.56, -0.28);
+    const capeMat = toonMat(accentHex, { side: THREE.DoubleSide, roughness: 0.7 });
+    addToonMesh(cape, new THREE.BoxGeometry(0.76, 1.05, 0.06), capeMat, { pos: [0, -0.48, -0.08], rot: [0.22, 0, 0] });
+    addToonMesh(cape, new THREE.BoxGeometry(0.78, 0.1, 0.07), toonMat(0xfacc15), { pos: [0, -0.96, -0.19], rot: [0.22, 0, 0] });
+    group.add(cape);
+    animRefs.cape = cape;
+  } else if (backProp === "wings") {
+    const wings = new THREE.Group();
+    wings.position.set(0, 1.42, -0.26);
+    const wMat = toonMat(0xbae6fd, { emissive: 0x38bdf8, emissiveIntensity: 0.45, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+    const lw = new THREE.Group();
+    lw.position.set(-0.14, 0, 0);
+    addToonMesh(lw, new THREE.SphereGeometry(0.45, 10, 8), wMat, { pos: [-0.38, 0.18, -0.06], scale: [1.35, 0.65, 0.14], rot: [0, 0, 0.35], castShadow: false });
+    addToonMesh(lw, new THREE.SphereGeometry(0.3, 10, 8), wMat, { pos: [-0.26, -0.22, -0.05], scale: [1.1, 0.55, 0.14], rot: [0, 0, -0.35], castShadow: false });
+    const rw = new THREE.Group();
+    rw.position.set(0.14, 0, 0);
+    addToonMesh(rw, new THREE.SphereGeometry(0.45, 10, 8), wMat, { pos: [0.38, 0.18, -0.06], scale: [1.35, 0.65, 0.14], rot: [0, 0, -0.35], castShadow: false });
+    addToonMesh(rw, new THREE.SphereGeometry(0.3, 10, 8), wMat, { pos: [0.26, -0.22, -0.05], scale: [1.1, 0.55, 0.14], rot: [0, 0, 0.35], castShadow: false });
+    wings.add(lw, rw);
+    group.add(wings);
+    animRefs.wings = { lw, rw };
+  } else if (backProp === "backpack") {
+    const pack = new THREE.Group();
+    pack.position.set(0, 1.24, -0.34);
+    addToonMesh(pack, new THREE.BoxGeometry(0.56, 0.66, 0.3), toonMat(0xef4444), { pos: [0, 0, 0] });
+    addToonMesh(pack, new THREE.BoxGeometry(0.44, 0.28, 0.12), toonMat(0xfacc15), { pos: [0, -0.14, -0.16] });
+    addToonMesh(pack, new THREE.BoxGeometry(0.52, 0.14, 0.32), toonMat(0x2563eb), { pos: [0, 0.3, 0] });
+    group.add(pack);
+  } else if (backProp === "magic_key") {
+    // Oxford Reading Tree Iconic Glowing Golden Magic Key floating behind the Hero!
+    const key = new THREE.Group();
+    key.position.set(0.18, 1.48, -0.44);
+    key.rotation.z = -0.48;
+    const gold = toonMat(0xfacc15, { emissive: 0xf59e0b, emissiveIntensity: 0.72, metalness: 0.55, roughness: 0.2 });
+    addToonMesh(key, new THREE.TorusGeometry(0.24, 0.055, 8, 20), gold, { pos: [0, 0.38, 0] });
+    addToonMesh(key, new THREE.CylinderGeometry(0.052, 0.052, 0.74, 10), gold, { pos: [0, -0.16, 0] });
+    addToonMesh(key, new THREE.BoxGeometry(0.22, 0.09, 0.07), gold, { pos: [0.12, -0.34, 0] });
+    addToonMesh(key, new THREE.BoxGeometry(0.16, 0.08, 0.07), gold, { pos: [0.09, -0.48, 0] });
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.24 })
+    );
+    aura.position.set(0, 0.38, 0);
+    key.add(aura);
+    group.add(key);
+    animRefs.magicKey = key;
+  }
+
+  return animRefs;
+}
+
+/**
+ * Living 3D Companion Pet following the Hero at heel!
+ * Types: "floppy" (ORT Golden Dog!), "cat" (Orange Tabby), "dragon" (Mini Emerald Dragon), "owl" (Snowy Owl)
+ */
+export function buildCompanionPet(petType = "floppy", petName = "Floppy") {
+  if (!petType || petType === "none") return null;
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  let tail = null;
+  let leftWing = null;
+  let rightWing = null;
+  const legs = [];
+  let isFlying = false;
+
+  const darkEye = new THREE.MeshBasicMaterial({ color: 0x111827 });
+  const whiteShine = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+  if (petType === "floppy") {
+    // Oxford Reading Tree Iconic Golden Dog — Floppy!
+    const fur = toonMat(0xf59e0b);
+    const earFur = toonMat(0xd97706);
+    const belly = toonMat(0xfef3c7);
+    const collar = toonMat(0xef4444);
+    const goldTag = toonMat(0xfacc15, { emissive: 0xd97706, emissiveIntensity: 0.3 });
+
+    addToonMesh(body, new THREE.SphereGeometry(0.42, 14, 12), fur, { pos: [0, 0.56, 0], scale: [0.9, 0.85, 1.38] });
+    addToonMesh(body, new THREE.SphereGeometry(0.28, 12, 10), belly, { pos: [0, 0.48, 0.14], scale: [0.85, 0.72, 1.1] });
+    addToonMesh(body, new THREE.TorusGeometry(0.26, 0.055, 8, 16), collar, { pos: [0, 0.74, 0.38], rot: [Math.PI / 2 - 0.35, 0, 0] });
+    addToonMesh(body, new THREE.SphereGeometry(0.068, 8, 8), goldTag, { pos: [0, 0.62, 0.62] });
+
+    // Cute Head + Long Floppy Ears + Wet Nose + Happy Pink Tongue!
+    const head = new THREE.Group();
+    head.position.set(0, 0.94, 0.48);
+    addToonMesh(head, new THREE.SphereGeometry(0.32, 14, 12), fur, { scale: [1.0, 0.95, 1.05] });
+    addToonMesh(head, new THREE.SphereGeometry(0.16, 12, 10), belly, { pos: [0, -0.06, 0.28], scale: [1.15, 0.82, 0.95] });
+    addToonMesh(head, new THREE.SphereGeometry(0.065, 8, 8), toonMat(0x1f2937), { pos: [0, -0.01, 0.41] });
+    addToonMesh(head, new THREE.SphereGeometry(0.055, 8, 8), toonMat(0xfb7185), { pos: [0, -0.15, 0.33], scale: [0.9, 1.35, 0.4] });
+    for (const side of [-1, 1]) {
+      // Floppy drooping ears!
+      addToonMesh(head, new THREE.CapsuleGeometry(0.095, 0.28, 6, 8), earFur, { pos: [side * 0.3, -0.04, -0.02], rot: [0.1, 0, side * 0.28] });
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), darkEye);
+      e.position.set(side * 0.12, 0.06, 0.27);
+      head.add(e);
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), whiteShine);
+      s.position.set(side * 0.12 + 0.015, 0.085, 0.31);
+      head.add(s);
+    }
+    body.add(head);
+
+    // 4 Bouncing Legs
+    for (const [lx, lz] of [[-0.2, 0.28], [0.2, 0.28], [-0.2, -0.28], [0.2, -0.28]]) {
+      const leg = new THREE.Group();
+      leg.position.set(lx, 0.36, lz);
+      addToonMesh(leg, new THREE.CylinderGeometry(0.085, 0.075, 0.36, 8), fur, { pos: [0, -0.18, 0] });
+      body.add(leg);
+      legs.push(leg);
+    }
+
+    // Wagging Golden Tail
+    tail = new THREE.Group();
+    tail.position.set(0, 0.66, -0.52);
+    addToonMesh(tail, new THREE.CapsuleGeometry(0.065, 0.36, 6, 8), earFur, { pos: [0, 0.16, -0.1], rot: [-0.65, 0, 0] });
+    body.add(tail);
+  } else if (petType === "cat") {
+    const fur = toonMat(0xfb923c);
+    const cream = toonMat(0xfffbeb);
+    const pink = toonMat(0xf9a8d4);
+    addToonMesh(body, new THREE.SphereGeometry(0.36, 14, 12), fur, { pos: [0, 0.48, 0], scale: [0.88, 0.85, 1.3] });
+    addToonMesh(body, new THREE.TorusGeometry(0.22, 0.045, 8, 16), toonMat(0xef4444), { pos: [0, 0.66, 0.3], rot: [Math.PI / 2 - 0.2, 0, 0] });
+    addToonMesh(body, new THREE.SphereGeometry(0.06, 8, 8), toonMat(0xfacc15), { pos: [0, 0.57, 0.5] });
+
+    const head = new THREE.Group();
+    head.position.set(0, 0.84, 0.38);
+    addToonMesh(head, new THREE.SphereGeometry(0.28, 14, 12), fur);
+    addToonMesh(head, new THREE.SphereGeometry(0.11, 10, 8), cream, { pos: [0, -0.08, 0.22], scale: [1.3, 0.8, 0.8] });
+    addToonMesh(head, new THREE.SphereGeometry(0.04, 6, 6), pink, { pos: [0, -0.04, 0.3] });
+    for (const side of [-1, 1]) {
+      addToonMesh(head, new THREE.ConeGeometry(0.1, 0.22, 5), fur, { pos: [side * 0.18, 0.26, 0], rot: [0, 0, side * -0.25] });
+      addToonMesh(head, new THREE.ConeGeometry(0.055, 0.13, 5), pink, { pos: [side * 0.18, 0.25, 0.04], rot: [0, 0, side * -0.25] });
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), darkEye);
+      e.position.set(side * 0.11, 0.05, 0.24);
+      head.add(e);
+    }
+    body.add(head);
+
+    for (const [lx, lz] of [[-0.17, 0.22], [0.17, 0.22], [-0.17, -0.22], [0.17, -0.22]]) {
+      const leg = new THREE.Group();
+      leg.position.set(lx, 0.32, lz);
+      addToonMesh(leg, new THREE.CylinderGeometry(0.07, 0.065, 0.32, 8), cream, { pos: [0, -0.16, 0] });
+      body.add(leg);
+      legs.push(leg);
+    }
+    tail = new THREE.Group();
+    tail.position.set(0, 0.56, -0.44);
+    addToonMesh(tail, new THREE.TorusGeometry(0.24, 0.055, 8, 14, Math.PI * 1.1), fur, { pos: [0, 0.18, -0.06], rot: [0, Math.PI / 2, 0.35] });
+    body.add(tail);
+  } else if (petType === "dragon") {
+    isFlying = true;
+    const scaleMat = toonMat(0x10b981);
+    const belly = toonMat(0xfef08a);
+    const wingMat = toonMat(0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.35, side: THREE.DoubleSide });
+    addToonMesh(body, new THREE.SphereGeometry(0.36, 14, 12), scaleMat, { pos: [0, 0.5, 0], scale: [0.95, 0.9, 1.35] });
+    addToonMesh(body, new THREE.SphereGeometry(0.24, 10, 10), belly, { pos: [0, 0.42, 0.14], scale: [0.9, 0.8, 1.05] });
+    addToonMesh(body, new THREE.SphereGeometry(0.26, 14, 12), scaleMat, { pos: [0, 0.84, 0.38] });
+    for (const side of [-1, 1]) {
+      addToonMesh(body, new THREE.ConeGeometry(0.055, 0.22, 6), toonMat(0xfacc15), { pos: [side * 0.14, 1.1, 0.34], rot: [-0.25, 0, side * -0.25] });
+      const e = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      e.position.set(side * 0.11, 0.88, 0.6);
+      body.add(e);
+    }
+    leftWing = new THREE.Group();
+    leftWing.position.set(-0.28, 0.68, 0.04);
+    addToonMesh(leftWing, new THREE.BoxGeometry(0.62, 0.05, 0.38), wingMat, { pos: [-0.3, 0, 0] });
+    rightWing = new THREE.Group();
+    rightWing.position.set(0.28, 0.68, 0.04);
+    addToonMesh(rightWing, new THREE.BoxGeometry(0.62, 0.05, 0.38), wingMat, { pos: [0.3, 0, 0] });
+    body.add(leftWing, rightWing);
+    tail = new THREE.Group();
+    tail.position.set(0, 0.48, -0.48);
+    addToonMesh(tail, new THREE.ConeGeometry(0.11, 0.55, 8), scaleMat, { pos: [0, -0.05, -0.24], rot: [-Math.PI / 2, 0, 0] });
+    addToonMesh(tail, new THREE.SphereGeometry(0.09, 8, 8), toonMat(0xf97316, { emissive: 0xf97316, emissiveIntensity: 0.85 }), { pos: [0, -0.05, -0.54] });
+    body.add(tail);
+  } else {
+    // Snowy Magic Owl!
+    isFlying = true;
+    const white = toonMat(0xf8fafc);
+    const wingCol = toonMat(0xe2e8f0);
+    addToonMesh(body, new THREE.SphereGeometry(0.34, 14, 12), white, { pos: [0, 0.55, 0], scale: [0.95, 1.18, 0.92] });
+    addToonMesh(body, new THREE.TorusGeometry(0.24, 0.055, 8, 16), toonMat(0x7c3aed), { pos: [0, 0.72, 0], rot: [Math.PI / 2, 0, 0] });
+    addToonMesh(body, new THREE.ConeGeometry(0.075, 0.16, 6), toonMat(0xf59e0b), { pos: [0, 0.78, 0.34], rot: [Math.PI / 2, 0, 0] });
+    for (const side of [-1, 1]) {
+      addToonMesh(body, new THREE.SphereGeometry(0.085, 10, 8), toonMat(0xfacc15), { pos: [side * 0.13, 0.86, 0.28], castShadow: false });
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), darkEye);
+      p.position.set(side * 0.13, 0.86, 0.35);
+      body.add(p);
+    }
+    leftWing = new THREE.Group();
+    leftWing.position.set(-0.3, 0.62, 0);
+    addToonMesh(leftWing, new THREE.SphereGeometry(0.28, 10, 8), wingCol, { pos: [-0.2, 0, 0], scale: [1.35, 0.28, 0.8] });
+    rightWing = new THREE.Group();
+    rightWing.position.set(0.3, 0.62, 0);
+    addToonMesh(rightWing, new THREE.SphereGeometry(0.28, 10, 8), wingCol, { pos: [0.2, 0, 0], scale: [1.35, 0.28, 0.8] });
+    body.add(leftWing, rightWing);
+  }
+
+  const labelSprite = createTextSprite(`🐾 ${petName || "Floppy"}`, "#fef9c3", "#78350f", 34);
+  labelSprite.position.set(0, isFlying ? 1.55 : 1.52, 0);
+  labelSprite.scale.set(1.35, 0.36, 1);
+  body.add(labelSprite);
+
+  return {
+    root,
+    body,
+    tail,
+    leftWing,
+    rightWing,
+    legs,
+    labelSprite,
+    isFlying,
+    petType,
+    petName: petName || "Floppy",
+    cheerTimer: 0,
+  };
+}

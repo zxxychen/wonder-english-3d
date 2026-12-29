@@ -101,12 +101,40 @@ async def run_v2_tests():
             f"neuralTts={health['neuralTtsEnabled']}, children={health['childrenCount']}"
         )
 
-        # 2. Verify all 5 built-in Zelda worlds exist (non-destructive merge)
+        # 2. Verify all 8 built-in Zelda/Mario/ORT worlds exist (non-destructive merge)
         st, _, units = await asyncio.to_thread(http_req, f"{base}/api/textbooks")
         unit_ids = {u["id"] for u in units}
-        for req_id in ("unit-fruit-market", "unit-happy-zoo", "unit-cozy-home", "unit-sky-temple", "unit-dino-volcano"):
+        for req_id in (
+            "unit-fruit-market",
+            "unit-happy-zoo",
+            "unit-cozy-home",
+            "unit-sky-temple",
+            "unit-dino-volcano",
+            "unit-ort-magic-key",
+            "unit-ocean-kingdom",
+            "unit-ort-school",
+        ):
             assert req_id in unit_ids, f"Missing built-in world: {req_id}"
-        print(f"[PASS] All 5 built-in Zelda worlds present ({len(units)} total units)")
+        print(f"[PASS] All 8 built-in 3D worlds present (incl. ORT Magic Key Castle, Ocean Kingdom, Sunshine School)")
+
+        # 2b. Verify Oxford Reading Tree pilot profile, wardrobe/pet persistence & ORT Magic Key dialogue
+        st, _, children = await asyncio.to_thread(http_req, f"{base}/api/children")
+        ort_child = next((c for c in children if c["id"] == "child-ort-pilot"), None)
+        assert ort_child is not None and ort_child["avatarStyle"]["petType"] == "floppy"
+        assert ort_child["avatarStyle"]["backProp"] == "magic_key" and ort_child["activeUnitId"] == "unit-ort-magic-key"
+        st, _, ort_chat = await asyncio.to_thread(
+            http_req,
+            f"{base}/api/npc/chat",
+            {"childId": "child-ort-pilot", "unitId": "unit-ort-magic-key", "level": "L1", "text": "Look! Magic key and Floppy!", "history": []},
+        )
+        assert st == 200 and "magic" in [w.lower() for w in ort_chat.get("matchedWords", [])] and "woof" in ort_chat["reply"].lower()
+        st, _, ort_asr = await asyncio.to_thread(
+            http_req,
+            f"{base}/api/npc/chat",
+            {"childId": "child-ort-pilot", "unitId": "unit-ort-magic-key", "level": "L1", "text": "Look at the mah jik cas tle!", "history": []},
+        )
+        assert st == 200 and {"magic", "castle"}.issubset({w.lower() for w in ort_asr.get("matchedWords", [])})
+        print(f"[PASS] Oxford Reading Tree pilot verified (child=child-ort-pilot, pet=Floppy, reply='{ort_chat['reply']}')")
 
         # 3. Child phonetic ASR forgiveness ("ap pull" -> apple; "rain bow" -> rainbow)
         st, _, res1 = await asyncio.to_thread(

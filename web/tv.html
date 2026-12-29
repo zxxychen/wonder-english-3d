@@ -52,6 +52,7 @@
     </div>
 
     <div class="tv-group">
+      <button id="wardrobe-btn" class="nintendo-pill nintendo-btn" title="自定义主角外观、换装与 3D 宠物跟班（含牛津树 Floppy！）">👗 换装</button>
       <button id="compendium-btn" class="nintendo-pill nintendo-btn" title="打开海拉鲁英语冒险图鉴（点读所有已收集单词！）">📖 图鉴</button>
       <button id="demo-play-btn" class="nintendo-pill nintendo-btn" title="先听两个 NPC 示范对话，再学着说">🎬 听示范</button>
       <button id="tpr-quiz-btn" class="nintendo-pill nintendo-btn" title="听英语找图卡（零汉字门槛 TPR 互动）">🎯 听音找词</button>
@@ -313,6 +314,83 @@
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
         <button id="eyecare-finish-btn" class="btn btn-primary">📊 结束并生成今日家长报告</button>
         <button id="eyecare-extend-btn" class="btn btn-ghost">家长延长 5 分钟</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hero Wardrobe & 3D Companion Pet Customizer Modal -->
+  <div id="wardrobe-modal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:580px;">
+      <button id="close-wardrobe-btn" class="modal-close">✕</button>
+      <h2 style="font-size:21px;font-weight:900;margin-bottom:4px;">👗 专属主角换装衣橱 & 3D 宠物跟班</h2>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">实时预览 3D 造型，保存后将永久绑定在当前孩子的专属档案里！</p>
+
+      <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label>🧝 主角职业形象（真实 3D 模型）</label>
+          <select id="wd-hero-class" class="form-control">
+            <option value="ranger">🧝 林克游侠 (Hooded Ranger)</option>
+            <option value="mage">🧙 魔法学院小巫师 (Magic Mage)</option>
+            <option value="knight">🛡️ 勇气小骑士 (Hero Knight)</option>
+            <option value="explorer">🧭 轻盈探险家 (Explorer)</option>
+            <option value="guardian">🦁 力量小勇士 (Guardian)</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label>🎨 冒险服装主色</label>
+          <div id="wd-color-row" style="display:flex;gap:8px;padding:6px 0;flex-wrap:wrap;">
+            <button type="button" class="wd-swatch" data-color="#10b981" title="海拉鲁翠绿" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#10b981;cursor:pointer;box-shadow:0 0 0 2px #cbd5e1;"></button>
+            <button type="button" class="wd-swatch" data-color="#8b5cf6" title="魔法星紫" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#8b5cf6;cursor:pointer;box-shadow:0 0 0 2px #cbd5e1;"></button>
+            <button type="button" class="wd-swatch" data-color="#ef4444" title="马里奥活力红" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#ef4444;cursor:pointer;box-shadow:0 0 0 2px #cbd5e1;"></button>
+            <button type="button" class="wd-swatch" data-color="#0ea5e9" title="海洋天蓝" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#0ea5e9;cursor:pointer;box-shadow:0 0 0 2px #cbd5e1;"></button>
+            <button type="button" class="wd-swatch" data-color="#f59e0b" title="阳光柠黄" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#f59e0b;cursor:pointer;box-shadow:0 0 0 2px #cbd5e1;"></button>
+            <button type="button" class="wd-swatch" data-color="#ec4899" title="樱花甜粉" style="width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#ec4899;cursor:pointer;box-shadow:0 0 0 2px #cbd5e1;"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label>👑 3D 头饰配饰</label>
+          <select id="wd-hat" class="form-control">
+            <option value="none">默认无头饰</option>
+            <option value="wizard">🎩 星辰魔法尖帽</option>
+            <option value="crown">👑 黄金小王冠</option>
+            <option value="ears">🐰 可爱萌兔耳</option>
+            <option value="halo">😇 闪亮天使光环</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label>🪽 3D 背部神器 / 披风</label>
+          <select id="wd-back-prop" class="form-control">
+            <option value="none">默认无背饰</option>
+            <option value="magic_key">🗝️ 牛津树发光魔法钥匙</option>
+            <option value="wings">🪽 扇动精灵小翅膀</option>
+            <option value="cape">🦸 飘动勇者披风</option>
+            <option value="backpack">🎒 阳光校园小书包</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2" style="gap:10px;margin-bottom:16px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label>🐾 3D 宠物跟班（紧跟主角欢呼！）</label>
+          <select id="wd-pet-type" class="form-control">
+            <option value="floppy">🐶 Floppy 黄金小狗（牛津树灵魂伙伴）</option>
+            <option value="cat">🐱 橘猫小助手（摇尾铃铛猫）</option>
+            <option value="dragon">🐉 迷你小飞龙（展翅飞翔）</option>
+            <option value="owl">🦉 魔法雪鸮（伴飞猫头鹰）</option>
+            <option value="none">暂不携带宠物</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label>🏷️ 宠物昵称</label>
+          <input id="wd-pet-name" class="form-control" maxlength="16" placeholder="Floppy" />
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button id="wd-save-btn" class="btn btn-primary">💾 保存专属造型与宠物</button>
       </div>
     </div>
   </div>

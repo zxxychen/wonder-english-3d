@@ -87,6 +87,15 @@ CHILD_ASR_PHONETIC_MAP: Dict[str, List[str]] = {
     "dinosaur": ["dino saw", "di no", "dinosour"],
     "volcano": ["vol cano", "ball cano"],
     "rainbow": ["rain bow", "ring bow"],
+    "magic": ["mah jik", "majic", "matrick"],
+    "castle": ["cas tle", "cassel", "cattle"],
+    "floppy": ["flop ee", "flopy", "fluffy"],
+    "adventure": ["ad ven ture", "adventurer"],
+    "whale": ["well", "wail", "while"],
+    "ocean": ["oh shun", "motion"],
+    "bubble": ["babble", "buble"],
+    "teacher": ["ticher", "teach her"],
+    "pencil": ["pen sill", "pensil"],
     "please": ["pleas", "police", "peas"],
     "thank you": ["tank you", "sank you", "thanks"],
 }
@@ -346,6 +355,23 @@ def _demo_npc_reply(
             "choices": [f"I like {fav} too!", f"I like {alt_word}!"],
             "emotion": "happy",
             "praise": "互动超自然！",
+            "matchedWords": matched,
+        }
+
+    # 2b. Oxford Reading Tree special Magic Key & Floppy easter-egg delight!
+    if any(k in lowered for k in ("magic key", "floppy")):
+        reply = _pick_by_level(
+            level,
+            "Woof! Magic key glows! Open box!",
+            "Woof woof! Floppy is wagging his tail! Look, the magic key is glowing!",
+            "Woof woof! Floppy hears you calling! The golden magic key is glowing bright—where should our Oxford adventure take us next?",
+        )
+        return {
+            "reply": reply,
+            "chineseHint": "🗝️ 触发牛津树魔法钥匙彩蛋！小狗 Floppy 开心摇尾巴啦，快试试用英语打开宝箱或城堡大门~",
+            "choices": ["Open the magic box!", "Come on, Floppy!", "Look at the castle!"],
+            "emotion": "cheer",
+            "praise": "🗝️ 牛津树魔法钥匙闪闪发光！",
             "matchedWords": matched,
         }
 
@@ -1042,6 +1068,10 @@ async def generate_scene_draft_from_request(
     theme_defaults = {
         "dino": ("Dino Explorer Rex", "恐龙谷小向导", "fox", "#F97316", "#38BDF8", "#65A30D"),
         "space": ("Captain Nova", "银河星际小队长", "robot", "#38BDF8", "#1E1B4B", "#4338CA"),
+        "sky": ("Captain Lark", "天空岛滑翔队长", "fox", "#F59E0B", "#38BDF8", "#F6D365"),
+        "castle": ("Biff", "牛津树魔法城堡向导", "fox", "#EC4899", "#7C3AED", "#3BA35C"),
+        "ocean": ("Captain Coral", "海底珊瑚探险船长", "bear", "#0EA5E9", "#0284C7", "#2DD4BF"),
+        "school": ("Mrs. May", "牛津树阳光班主任", "cat", "#2563EB", "#38BDF8", "#4ADE80"),
         "market": ("Chef Coco", "阳光集市店长", "bear", "#FF6B6B", "#64C8FF", "#5FD36B"),
         "zoo": ("Ranger Leo", "动物园探险向导", "fox", "#2EC4B6", "#7DD3FC", "#63D471"),
         "home": ("Robo Pip", "温馨居家小管家", "robot", "#6C63FF", "#FDBA74", "#86EFAC"),

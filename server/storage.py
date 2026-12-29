@@ -432,10 +432,287 @@ DEFAULT_TEXTBOOKS: List[Dict[str, Any]] = [
             },
         ],
     },
+    {
+        "id": "unit-ort-magic-key",
+        "title": "ORT L1–2: The Magic Key Castle",
+        "subtitle": "牛津树定制试跑 · 魔法钥匙城堡与 Floppy 冒险",
+        "grade": "牛津阅读树 Stage 1–3",
+        "month": "2027-01",
+        "ownerChildId": "",
+        "theme": "castle",
+        "skyColor": "#7C3AED",
+        "groundColor": "#3BA35C",
+        "heroGlbUrl": "",
+        "propGlbs": [],
+        "targetWords": [
+            "key",
+            "magic",
+            "castle",
+            "glow",
+            "box",
+            "open",
+            "adventure",
+            "floppy",
+        ],
+        "targetSentences": [
+            "Look! The magic key is glowing!",
+            "Open the magic box, please!",
+            "Come on, Floppy! Let's go to the castle!",
+            "What a fun magic adventure!",
+        ],
+        "missions": [
+            "和 Biff 与 Chip 一起发现发光的魔法钥匙 (key / magic / glow)",
+            "用英语打开魔法盒并呼唤小狗 Floppy 进城堡 (box / open / castle / floppy)",
+            "完成神庙魔法试炼并收集宝箱里的牛津树核心词",
+        ],
+        "npcs": [
+            {
+                "id": "npc-ort-biff",
+                "name": "Biff",
+                "cnRole": "牛津树勇敢姐姐",
+                "species": "fox",
+                "glbUrl": "",
+                "shirtColor": "#EC4899",
+                "accentColor": "#FEF08A",
+                "position": [-4.2, 0, -4.4],
+                "greeting": {
+                    "L1": "Look! A magic key!",
+                    "L2": "Hi! Look! The magic key is glowing! Let's go to the castle!",
+                    "L3": "Whoa, look at the magic key glowing bright gold! Grab Floppy and open the box—a brand-new castle adventure is starting!",
+                },
+                "persona": "You are Biff from Oxford Reading Tree, an adventurous, warm sister who explores the Magic Key Castle with Chip, Kipper, and Floppy the dog.",
+            },
+            {
+                "id": "npc-ort-chip",
+                "name": "Chip",
+                "cnRole": "牛津树示范哥哥",
+                "species": "bunny",
+                "glbUrl": "",
+                "shirtColor": "#3B82F6",
+                "accentColor": "#FDE047",
+                "position": [-1.5, 0, -4.0],
+                "greeting": {
+                    "L1": "Ooh! Open the box!",
+                    "L2": "Come on, Floppy! Look at the big magic castle!",
+                    "L3": "Hey friend! Listen to me first: Look, the magic key is glowing! Now let's invite Floppy into the castle together!",
+                },
+                "persona": "You are Chip from Oxford Reading Tree, a cheerful brother who models clear Oxford Reading Tree sentences for kids to shadow.",
+            },
+            {
+                "id": "npc-ort-kipper",
+                "name": "Kipper",
+                "cnRole": "牛津树好奇弟弟",
+                "species": "robot",
+                "glbUrl": "",
+                "shirtColor": "#F59E0B",
+                "accentColor": "#38BDF8",
+                "position": [9.4, 0, -6.2],
+                "greeting": {
+                    "L1": "Yay! Magic castle! Good dog!",
+                    "L2": "Floppy is so happy! What is inside the magic box?",
+                    "L3": "Hi from the Magic Key Monument! Floppy is wagging his tail for our new adventure. Do you want to open the magic box?",
+                },
+                "persona": "You are Kipper from Oxford Reading Tree, an enthusiastic younger brother who adores Floppy the dog and magic key adventures.",
+            },
+        ],
+    },
+    {
+        "id": "unit-ocean-kingdom",
+        "title": "Unit 6: Undersea Coral Kingdom",
+        "subtitle": "珊瑚海底王国 · 海洋生物与畅游探索",
+        "grade": "牛津树 Stage 2–4 / 小学英语",
+        "month": "2027-02",
+        "ownerChildId": "",
+        "theme": "ocean",
+        "skyColor": "#0284C7",
+        "groundColor": "#2DD4BF",
+        "heroGlbUrl": "",
+        "propGlbs": [],
+        "targetWords": [
+            "fish",
+            "whale",
+            "crab",
+            "shell",
+            "swim",
+            "ocean",
+            "bubble",
+            "blue",
+        ],
+        "targetSentences": [
+            "Look at the blue ocean!",
+            "The little fish can swim fast.",
+            "I see a big shell and a pearl!",
+            "Pop the shiny water bubble!",
+        ],
+        "missions": [
+            "向珊瑚船长问好并认识海底小鱼和鲸鱼 (fish / whale / ocean)",
+            "用英语描述大贝壳、小螃蟹与海底泡泡 (shell / crab / bubble / swim)",
+            "探索珊瑚礁宝箱与神庙并完成海底词汇拼读",
+        ],
+        "npcs": [
+            {
+                "id": "npc-captain-coral",
+                "name": "Captain Coral",
+                "cnRole": "海底珊瑚探险船长",
+                "species": "bear",
+                "glbUrl": "",
+                "shirtColor": "#0EA5E9",
+                "accentColor": "#FDE047",
+                "position": [-4.2, 0, -4.4],
+                "greeting": {
+                    "L1": "Hi diver! Fish or shell?",
+                    "L2": "Welcome to the blue ocean! Look at the colorful fish swimming!",
+                    "L3": "Ahoy, brave diver! Welcome to the Undersea Coral Kingdom. Look at the giant pearl shell and swimming fish—what do you see first?",
+                },
+                "persona": "You are Captain Coral, a cheerful undersea explorer guiding children through a glowing coral reef kingdom.",
+            },
+            {
+                "id": "npc-splash-pip",
+                "name": "Splashy Pip",
+                "cnRole": "泡泡示范小伙伴",
+                "species": "bunny",
+                "glbUrl": "",
+                "shirtColor": "#14B8A6",
+                "accentColor": "#FEF08A",
+                "position": [-1.5, 0, -4.0],
+                "greeting": {
+                    "L1": "Ooh! Big blue whale!",
+                    "L2": "Look at the shiny bubble! Can you swim like a fish?",
+                    "L3": "Wow, the bubbles are floating up to the blue ocean! Watch that cute orange fish swim right past the coral!",
+                },
+                "persona": "You are Splashy Pip, an excited young ocean diver who demonstrates clear English sentences about sea animals.",
+            },
+            {
+                "id": "npc-pearl-knight",
+                "name": "Pearl Guardian",
+                "cnRole": "珍珠贝壳守卫",
+                "species": "robot",
+                "glbUrl": "",
+                "shirtColor": "#6366F1",
+                "accentColor": "#5EEAD4",
+                "position": [9.4, 0, -6.2],
+                "greeting": {
+                    "L1": "Hello! Shiny pearl shell!",
+                    "L2": "The little crab loves hiding near the big pink shell!",
+                    "L3": "Greetings from the Coral Reef! The friendly crabs and tropical fish love visitors who speak polite English. Which sea friend is your favorite?",
+                },
+                "persona": "You are Pearl Guardian, a gentle knight of the coral kingdom who loves shells, crabs, whales, and ocean riddles.",
+            },
+        ],
+    },
+    {
+        "id": "unit-ort-school",
+        "title": "ORT L2–3: Kipper's Sunshine School",
+        "subtitle": "牛津树校园试跑 · 课堂文具与校园社交",
+        "grade": "牛津阅读树 Stage 1+–3",
+        "month": "2027-02",
+        "ownerChildId": "",
+        "theme": "school",
+        "skyColor": "#38BDF8",
+        "groundColor": "#4ADE80",
+        "heroGlbUrl": "",
+        "propGlbs": [],
+        "targetWords": [
+            "school",
+            "book",
+            "pencil",
+            "desk",
+            "read",
+            "write",
+            "teacher",
+            "friend",
+        ],
+        "targetSentences": [
+            "Good morning, Mrs. May!",
+            "I have a red pencil and a book.",
+            "Let's read a story at the desk!",
+            "You are my good friend at school.",
+        ],
+        "missions": [
+            "在阳光校园向 Mrs. May 老师礼貌问早安 (school / teacher)",
+            "用英语说出文具与课堂动作 (book / pencil / desk / read / write)",
+            "和同班小伙伴 Biff、Wilf 一起在操场完成拼词挑战",
+        ],
+        "npcs": [
+            {
+                "id": "npc-mrs-may",
+                "name": "Mrs. May",
+                "cnRole": "牛津树温暖班主任",
+                "species": "cat",
+                "glbUrl": "",
+                "shirtColor": "#2563EB",
+                "accentColor": "#FEF08A",
+                "position": [-4.2, 0, -4.4],
+                "greeting": {
+                    "L1": "Hi! Book or pencil?",
+                    "L2": "Good morning! Welcome to Sunshine School! Ready to read a book?",
+                    "L3": "Good morning, class! Welcome to Mrs. May's sunny classroom. Open your favorite story book—what shall we read and write today?",
+                },
+                "persona": "You are Mrs. May from Oxford Reading Tree, a kind, encouraging primary school teacher who helps kids talk about school, books, pencils, and friends.",
+            },
+            {
+                "id": "npc-school-biff",
+                "name": "Biff",
+                "cnRole": "牛津树同班示范伙伴",
+                "species": "bunny",
+                "glbUrl": "",
+                "shirtColor": "#EC4899",
+                "accentColor": "#FFFFFF",
+                "position": [-1.5, 0, -4.0],
+                "greeting": {
+                    "L1": "Look! My red pencil!",
+                    "L2": "I love reading a story book at my desk!",
+                    "L3": "Hi friend! I brought my red pencil and my Oxford story book to school today. Do you like to read or write?",
+                },
+                "persona": "You are Biff, a friendly classmate at Sunshine School who models polite school English sentences.",
+            },
+            {
+                "id": "npc-school-wilf",
+                "name": "Wilf",
+                "cnRole": "牛津树操场好朋友",
+                "species": "fox",
+                "glbUrl": "",
+                "shirtColor": "#16A34A",
+                "accentColor": "#FACC15",
+                "position": [9.4, 0, -6.2],
+                "greeting": {
+                    "L1": "Hi friend! Play at school!",
+                    "L2": "Let's play on the slide after we read our book!",
+                    "L3": "Hey there from the school playground! After class with Mrs. May, we love kicking the ball and sharing story books with friends!",
+                },
+                "persona": "You are Wilf from Oxford Reading Tree, an energetic classmate who loves playing on the school playground and practicing English with friends.",
+            },
+        ],
+    },
 ]
 
 
 DEFAULT_CHILDREN: List[Dict[str, Any]] = [
+    {
+        "id": "child-ort-pilot",
+        "childName": "小树 (Oliver · 牛津树试跑)",
+        "age": 6,
+        "parentName": "陈妈妈",
+        "contact": "微信: chenmama_ort",
+        "plan": "牛津树 ORT 1v1 定制试跑版",
+        "level": "L1",
+        "textbookSeries": "牛津阅读树 Oxford Reading Tree (Stage 1–3)",
+        "interests": "魔法钥匙、小狗 Floppy、城堡探险、海底小鱼",
+        "activeUnitId": "unit-ort-magic-key",
+        "eyeCareMinutes": 15,
+        "avatarStyle": {
+            "heroClass": "mage",
+            "tunicColor": "#8b5cf6",
+            "hat": "wizard",
+            "backProp": "magic_key",
+            "petType": "floppy",
+            "petName": "Floppy",
+        },
+        "monthlyWorlds": [
+            {"month": "2027-01", "unitId": "unit-ort-magic-key", "note": "牛津树 Stage 2 魔法钥匙城堡试跑"},
+            {"month": "2027-02", "unitId": "unit-ort-school", "note": "牛津树 Stage 2 阳光校园课堂"},
+        ],
+    },
     {
         "id": "child-mia",
         "childName": "乐乐 (Mia)",
@@ -448,7 +725,14 @@ DEFAULT_CHILDREN: List[Dict[str, Any]] = [
         "interests": "草莓、小熊、马里奥跳砖块、画画",
         "activeUnitId": "unit-fruit-market",
         "eyeCareMinutes": 15,
-        "avatarStyle": {"tunicColor": "#10b981", "capColor": "#10b981"},
+        "avatarStyle": {
+            "heroClass": "ranger",
+            "tunicColor": "#10b981",
+            "hat": "ears",
+            "backProp": "wings",
+            "petType": "cat",
+            "petName": "Mimi",
+        },
         "monthlyWorlds": [
             {"month": "2026-12", "unitId": "unit-fruit-market", "note": "12月水果超市主题定制"}
         ],
@@ -465,7 +749,14 @@ DEFAULT_CHILDREN: List[Dict[str, Any]] = [
         "interests": "恐龙、大熊猫、太空火箭、塞尔达探险",
         "activeUnitId": "unit-happy-zoo",
         "eyeCareMinutes": 20,
-        "avatarStyle": {"tunicColor": "#2563eb", "capColor": "#ef4444"},
+        "avatarStyle": {
+            "heroClass": "knight",
+            "tunicColor": "#2563eb",
+            "hat": "crown",
+            "backProp": "cape",
+            "petType": "dragon",
+            "petName": "Sparky",
+        },
         "monthlyWorlds": [
             {"month": "2026-12", "unitId": "unit-happy-zoo", "note": "12月动物园探险定制"}
         ],
@@ -474,6 +765,27 @@ DEFAULT_CHILDREN: List[Dict[str, Any]] = [
 
 
 DEFAULT_REQUESTS: List[Dict[str, Any]] = [
+    {
+        "id": "req-202701-ort",
+        "createdAt": "2026-12-29 18:30",
+        "childId": "child-ort-pilot",
+        "childName": "小树 (Oliver · 牛津树试跑)",
+        "parentName": "陈妈妈",
+        "month": "2027-02",
+        "textbookName": "牛津阅读树 ORT Stage 3: Under the Sea Adventure",
+        "favoriteTheme": "ocean",
+        "targetWords": ["fish", "whale", "shell", "crab", "swim", "ocean", "bubble", "magic"],
+        "targetSentences": [
+            "The magic key took us under the sea!",
+            "Look at the big blue whale!",
+            "Floppy can swim near the shell!",
+        ],
+        "childInterests": "超级喜欢牛津树里的小狗 Floppy 和发光魔法钥匙，想在海底王国找珍珠贝壳",
+        "weakPoints": "希望重点练习动词 swim / look / open 搭配完整短句",
+        "status": "pending",
+        "publishedUnitId": "",
+        "advisorNotes": "",
+    },
     {
         "id": "req-202701-leo",
         "createdAt": "2026-12-27 20:15",
@@ -657,7 +969,26 @@ class Storage:
 
     # --- Multi-Family Children Profiles ---
     def list_children(self) -> List[Dict[str, Any]]:
-        return self._read_json(self.children_file, DEFAULT_CHILDREN)
+        children = self._read_json(self.children_file, DEFAULT_CHILDREN)
+        existing_ids = {c.get("id") for c in children}
+        changed = False
+        # Non-destructively ensure flagship ORT pilot profile exists & older profiles have default pet/wardrobe keys
+        for d in DEFAULT_CHILDREN:
+            if d["id"] not in existing_ids:
+                children.insert(0, copy.deepcopy(d))
+                changed = True
+        for c in children:
+            st = c.setdefault("avatarStyle", {})
+            if "heroClass" not in st:
+                st.setdefault("heroClass", "ranger")
+                st.setdefault("hat", "none")
+                st.setdefault("backProp", "none")
+                st.setdefault("petType", "floppy")
+                st.setdefault("petName", "Floppy")
+                changed = True
+        if changed:
+            self._write_json(self.children_file, children)
+        return children
 
     def get_child(self, child_id: str) -> Optional[Dict[str, Any]]:
         for c in self.list_children():
@@ -736,6 +1067,14 @@ class Storage:
     # --- Monthly 1v1 Customization Requests ---
     def list_requests(self, child_id: Optional[str] = None) -> List[Dict[str, Any]]:
         reqs = self._read_json(self.requests_file, DEFAULT_REQUESTS)
+        existing_ids = {r.get("id") for r in reqs}
+        added = False
+        for d in DEFAULT_REQUESTS:
+            if d["id"] not in existing_ids:
+                reqs.insert(0, copy.deepcopy(d))
+                added = True
+        if added:
+            self._write_json(self.requests_file, reqs)
         if child_id:
             reqs = [r for r in reqs if r.get("childId") == child_id]
         return reqs
@@ -825,6 +1164,10 @@ class Storage:
             "park": ("#7DD3FC", "#4ADE80", "bunny", "#FF9F1C"),
             "dino": ("#38BDF8", "#65A30D", "fox", "#F97316"),
             "space": ("#1E1B4B", "#4338CA", "robot", "#38BDF8"),
+            "sky": ("#38BDF8", "#F6D365", "fox", "#F59E0B"),
+            "castle": ("#7C3AED", "#3BA35C", "fox", "#EC4899"),
+            "ocean": ("#0284C7", "#2DD4BF", "bear", "#0EA5E9"),
+            "school": ("#38BDF8", "#4ADE80", "cat", "#2563EB"),
         }
         sky, ground, species, shirt = theme_colors.get(theme, theme_colors["park"])
 

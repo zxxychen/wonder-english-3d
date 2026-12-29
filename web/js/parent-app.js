@@ -351,6 +351,11 @@ function populateSettings() {
   if (curChild) {
     document.getElementById("cfg-child-name").value = curChild.childName || "";
     document.getElementById("cfg-level").value = curChild.level || "L1";
+    const av = curChild.avatarStyle || {};
+    if (document.getElementById("cfg-hero-class")) document.getElementById("cfg-hero-class").value = av.heroClass || "ranger";
+    if (document.getElementById("cfg-pet-type")) document.getElementById("cfg-pet-type").value = av.petType || "floppy";
+    if (document.getElementById("cfg-hat")) document.getElementById("cfg-hat").value = av.hat || "none";
+    if (document.getElementById("cfg-back-prop")) document.getElementById("cfg-back-prop").value = av.backProp || "none";
     const eyeEl = document.getElementById("cfg-eyecare");
     if (eyeEl) eyeEl.value = curChild.eyeCareMinutes || 15;
     const rateEl = document.getElementById("cfg-tts-rate");
@@ -427,6 +432,52 @@ window.deleteSession = async (sessId) => {
   await loadTenantData();
 };
 
+const ORT_TEMPLATES = {
+  ort_magic_key: {
+    theme: "castle",
+    book: "牛津阅读树 ORT Stage 2: The Magic Key",
+    words: "key, magic, castle, glow, box, open, adventure, floppy",
+    sents: "Look! The magic key is glowing!\nOpen the magic box, please!\nCome on, Floppy!",
+    interests: "喜欢牛津树 Biff/Chip/Kipper、发光魔法钥匙与小狗 Floppy",
+    weak: "鼓励孩子主动用 Look at / Open the 说完整短句",
+  },
+  ort_school: {
+    theme: "school",
+    book: "牛津阅读树 ORT Stage 1+: At School",
+    words: "school, book, pencil, desk, read, write, teacher, friend",
+    sents: "Good morning, Mrs. May!\nI have a red pencil and a book.\nLet's read a story!",
+    interests: "喜欢 Mrs. May 老师的课堂和操场滑梯",
+    weak: "巩固文具词汇和校园礼貌打招呼句型",
+  },
+  ort_ocean: {
+    theme: "ocean",
+    book: "牛津阅读树 ORT Stage 3: Under the Sea",
+    words: "fish, whale, crab, shell, swim, ocean, bubble, blue",
+    sents: "Look at the blue ocean!\nThe little fish can swim fast.\nI see a big shell!",
+    interests: "喜欢海底珊瑚王国、大鲸鱼、珍珠贝壳和彩色小鱼",
+    weak: "练习 can swim / I see a ... 描述句型",
+  },
+  ort_floppy: {
+    theme: "park",
+    book: "牛津阅读树 ORT Stage 2: Floppy's Adventure",
+    words: "dog, floppy, run, jump, happy, park, ball, friend",
+    sents: "Run fast, Floppy!\nFloppy can jump high!\nYou are a good dog!",
+    interests: "超级喜欢在草地上带着小狗 Floppy 跑步和寻宝",
+    weak: "加强动作动词 run / jump / play 的自然输出",
+  },
+};
+
+document.getElementById("ort-template-select")?.addEventListener("change", (e) => {
+  const tpl = ORT_TEMPLATES[e.target.value];
+  if (!tpl) return;
+  document.getElementById("r-theme").value = tpl.theme;
+  document.getElementById("r-book").value = tpl.book;
+  document.getElementById("r-words").value = tpl.words;
+  document.getElementById("r-sents").value = tpl.sents;
+  document.getElementById("r-interests").value = tpl.interests;
+  document.getElementById("r-weak").value = tpl.weak;
+});
+
 document.getElementById("monthly-req-form").onsubmit = async (e) => {
   e.preventDefault();
   await fetch("/api/requests", {
@@ -483,6 +534,14 @@ document.getElementById("save-profile-btn").onclick = async () => {
   const ttsRate = Number(document.getElementById("cfg-tts-rate")?.value || 1.0);
   const tricksterEnabled = document.getElementById("cfg-trickster-enabled")?.checked !== false;
   const defaultImmersionEn = Boolean(document.getElementById("cfg-immersion-en")?.checked);
+  const curChild = children.find((c) => c.id === activeChildId) || {};
+  const avatarStyle = {
+    ...(curChild.avatarStyle || {}),
+    heroClass: document.getElementById("cfg-hero-class")?.value || "ranger",
+    petType: document.getElementById("cfg-pet-type")?.value || "floppy",
+    hat: document.getElementById("cfg-hat")?.value || "none",
+    backProp: document.getElementById("cfg-back-prop")?.value || "none",
+  };
   await fetch("/api/children", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -494,6 +553,7 @@ document.getElementById("save-profile-btn").onclick = async () => {
       ttsRate,
       tricksterEnabled,
       defaultImmersionEn,
+      avatarStyle,
     }),
   });
   config = await fetch("/api/config", {

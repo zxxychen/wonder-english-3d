@@ -12,6 +12,9 @@ let activeDraft = null;
 let activeReqFilter = "all";
 
 const THEME_PREVIEW_NOTES = {
+  castle: "🏰 牛津树魔法钥匙城堡 + 旋转巨型黄金魔法钥匙 + Biff/Chip/Kipper + Floppy 彩蛋",
+  ocean: "🐠 珊瑚海底王国 + 游动热带鱼群 + 发光珍珠大贝壳 + 上升海底泡泡",
+  school: "🏫 牛津树阳光校园 + 钟楼教室 + 字母黑板 + 操场滑梯与足球",
   sky: "☁️ 浮空左纳乌群岛 + 4道上升气流 + 天空单词环 + 滑翔伞",
   dino: "🌋 发光火山熔岩环 + 史前恐龙蕨类 + 天气魔法 + 古代神庙",
   space: "🚀 马里奥星际空间站 + 飞碟 + 陨石带 + 零重力星光",
@@ -95,6 +98,7 @@ function renderFamilies() {
         </div>
         <div style="font-size:13px;color:var(--text-muted);line-height:1.65;margin-bottom:10px;">
           家长：${c.parentName || "-"}（${c.contact || "-"}）· 套餐：${c.plan || "1v1 月度版"}<br/>
+          专属造型：👗 ${c.avatarStyle?.heroClass || "ranger"} · 👑 ${c.avatarStyle?.hat || "无"} · 🪽 ${c.avatarStyle?.backProp || "无"} · 🐾 ${c.avatarStyle?.petName || "Floppy"} (${c.avatarStyle?.petType || "floppy"})<br/>
           学习活跃：🔥 连续 ${c.streakDays || 0} 天 · 💎 ${c.totalStars || 0} 宝石 · 📖 已掌握 ${(c.masteredVocab || []).length} 词<br/>
           在学教材：${c.textbookSeries || "-"} · 兴趣：${c.interests || "-"}<br/>
           已交付月度世界：${(c.monthlyWorlds || []).map((m) => `${m.month}`).join("、") || "默认世界"}
