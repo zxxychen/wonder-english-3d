@@ -130,6 +130,14 @@ export class WonderWorld3D {
     this.tricksterEnabled = true;
     this.tricksterBubble = null;
     this.nearTrickster = false;
+    // Zelda Hyrule Open-World Interactive Systems
+    this.zeldaChests = [];
+    this.koroks = [];
+    this.cookingStation = null;
+    this.sheikahShrine = null;
+    this.stamina = 1.0;
+    this.gliding = false;
+    this.lastStaminaUi = 1.0;
     this.windmill = null;
     this.fountain = null;
     this.balloon = null;
@@ -143,6 +151,9 @@ export class WonderWorld3D {
     this.player.glbRig = null;
     this.player.root.position.set(-2.6, 0, 4.2);
     this.scene.add(this.player.root);
+    this.paraglider = this._createZeldaParaglider();
+    this.paraglider.visible = false;
+    this.player.bodyGroup.add(this.paraglider);
     this._upgradeHeroToGlb();
 
     this.fairy = buildFairyCompanion();
@@ -159,6 +170,25 @@ export class WonderWorld3D {
 
     this._bindEvents();
     this._animate();
+  }
+
+  _createZeldaParaglider() {
+    const g = new THREE.Group();
+    g.position.set(0, 2.38, -0.05);
+    const wood = toonMat(0x92400e, { roughness: 0.78 });
+    const sail = toonMat(0xfef3c7, { roughness: 0.55, side: THREE.DoubleSide });
+    const trim = toonMat(0x16a34a, { roughness: 0.55 });
+    // Center handle + spreader bars
+    addToonMesh(g, new THREE.CylinderGeometry(0.04, 0.04, 1.35, 8), wood, { pos: [0, -0.32, 0], rot: [0, 0, Math.PI / 2], castShadow: false });
+    addToonMesh(g, new THREE.CylinderGeometry(0.04, 0.04, 2.65, 8), wood, { pos: [0, 0.14, 0], rot: [0, 0, Math.PI / 2] });
+    for (const sx of [-0.55, 0.55]) {
+      addToonMesh(g, new THREE.CylinderGeometry(0.035, 0.035, 0.56, 6), wood, { pos: [sx, -0.1, 0], rot: [0, 0, sx > 0 ? -0.35 : 0.35], castShadow: false });
+    }
+    // Arched cloth glider canopy
+    addToonMesh(g, new THREE.BoxGeometry(2.75, 0.06, 1.15), sail, { pos: [0, 0.22, 0.05], rot: [0.08, 0, 0] });
+    addToonMesh(g, new THREE.BoxGeometry(2.8, 0.07, 0.16), trim, { pos: [0, 0.25, -0.48], rot: [0.08, 0, 0], castShadow: false });
+    addToonMesh(g, new THREE.BoxGeometry(2.8, 0.07, 0.16), trim, { pos: [0, 0.18, 0.58], rot: [0.08, 0, 0], castShadow: false });
+    return g;
   }
 
   async _upgradeHeroToGlb(customUrl = "") {
@@ -234,6 +264,29 @@ export class WonderWorld3D {
         if (this.callbacks.onClickTrickster) this.callbacks.onClickTrickster();
         return;
       }
+    }
+
+    // 0b. Check click on Zelda Treasure Chests, Korok Leaf Rings, Cooking Pot, or Ancient Sheikah Shrine!
+    for (const ch of this.zeldaChests) {
+      if (!ch.opened && this.raycaster.intersectObject(ch.group, true).length > 0) {
+        this.openZeldaChest(ch);
+        return;
+      }
+    }
+    for (const kr of this.koroks) {
+      if (!kr.found && this.raycaster.intersectObject(kr.group, true).length > 0) {
+        this.discoverKorok(kr);
+        return;
+      }
+    }
+    if (this.cookingStation && this.raycaster.intersectObject(this.cookingStation.group, true).length > 0) {
+      if (this.callbacks.onInteractCookingPot) this.callbacks.onInteractCookingPot();
+      return;
+    }
+    if (this.sheikahShrine && this.raycaster.intersectObject(this.sheikahShrine.group, true).length > 0) {
+      this.startShrineFocus();
+      if (this.callbacks.onApproachShrine) this.callbacks.onApproachShrine();
+      return;
     }
 
     // 1. Check click on any NPC -> select, wave & greet!
@@ -338,6 +391,8 @@ export class WonderWorld3D {
       village: [-2.8, 3.6],
       plaza: [10.4, -2.5],
       windmill: [-12.5, -9.5],
+      cook: [-5.6, 1.4],
+      shrine: [12.4, -9.8],
       waterfall: isSpace ? [10.5, -11.5] : [-1.2, -13.8],
     };
     const pt = spots[zoneKey];
@@ -346,8 +401,233 @@ export class WonderWorld3D {
     this.player.root.position.set(pt[0], 0, pt[1]);
     this.playerState.y = Math.max(0, ty);
     this.playerState.vy = 0;
-    if (zoneKey === "waterfall") this.playerState.facing = Math.PI;
+    this.gliding = false;
+    if (zoneKey === "waterfall" || zoneKey === "shrine") this.playerState.facing = Math.PI;
+    if (zoneKey === "cook") this.playerState.facing = -Math.PI * 0.65;
     this.spawnConfetti(pt[0], this.playerState.y + 2.0, pt[1]);
+  }
+
+  startShrineFocus() {
+    if (!this.sheikahShrine) return;
+    const sx = this.sheikahShrine.x;
+    const sy = this.sheikahShrine.y;
+    const sz = this.sheikahShrine.z;
+    const isSpace = this.currentUnit?.theme === "space";
+    const hx = sx - 1.4;
+    const hz = sz + 4.4;
+    this.player.root.position.set(hx, 0, hz);
+    this.playerState.y = Math.max(0, getTerrainHeight(hx, hz, isSpace));
+    this.playerState.vy = 0;
+    this.playerState.facing = Math.atan2(sx - hx, sz - hz);
+    this.cameraRig.demoTarget = new THREE.Vector3(sx - 4.2, sy + 4.2, sz + 8.6);
+    this.cameraRig.demoLookAt = new THREE.Vector3(sx, sy + 1.4, sz);
+  }
+
+  unlockShrine() {
+    if (!this.sheikahShrine || this.sheikahShrine.unlocked) return;
+    this.sheikahShrine.unlocked = true;
+    const s = this.sheikahShrine;
+    s.runeRing.material.color.setHex(0xfacc15);
+    s.beamMat.color.setHex(0xfde047);
+    s.beamMat.opacity = 0.36;
+    s.orbMat.color.setHex(0xfacc15);
+    s.orbMat.emissive.setHex(0xf59e0b);
+    this.spawnConfetti(s.x, s.y + 3.2, s.z);
+    this.spawnJoyParticles(s.x, s.y + 3.4, s.z, "🔮");
+    this.triggerCelebrate();
+  }
+
+  playCookingPotBounce() {
+    if (!this.cookingStation) return;
+    this.cookingStation.cookTimer = 1.6;
+    this.spawnConfetti(this.cookingStation.x, this.cookingStation.y + 1.5, this.cookingStation.z);
+    this.spawnJoyParticles(this.cookingStation.x, this.cookingStation.y + 1.7, this.cookingStation.z, "💖");
+    this.triggerCelebrate();
+  }
+
+  openZeldaChest(chest) {
+    if (!chest || chest.opened) return;
+    chest.opened = true;
+    chest.ring.material.color.setHex(0x94a3b8);
+    chest.ring.material.opacity = 0.22;
+    chest.gem.visible = true;
+    chest.popTimer = 1.4;
+    this.spawnConfetti(chest.x, chest.y + 1.4, chest.z);
+    this.spawnJoyParticles(chest.x, chest.y + 1.6, chest.z, "💎");
+    this.triggerCelebrate();
+    if (this.callbacks.onOpenChest) this.callbacks.onOpenChest(chest);
+  }
+
+  discoverKorok(kr) {
+    if (!kr || kr.found) return;
+    kr.found = true;
+    kr.spirit.visible = true;
+    kr.popTimer = 1.2;
+    kr.ring.material.color.setHex(0x4ade80);
+    this.spawnConfetti(kr.x, kr.y + 1.2, kr.z);
+    this.spawnJoyParticles(kr.x, kr.y + 1.5, kr.z, "🌰");
+    if (this.callbacks.onFindKorok) this.callbacks.onFindKorok(kr);
+  }
+
+  async _spawnZeldaAdventureLandmarks(unit, loadId) {
+    const isSpace = unit.theme === "space";
+    const words = [...new Set((unit.targetWords || ["apple", "banana", "orange", "strawberry"]).filter(Boolean))];
+
+    // 1. Hyrule Village Campfire & Sculpted Cooking Pot Station ([-7.2, 0.2])
+    const cx = -7.2;
+    const cz = 0.2;
+    const cy = Math.max(0, getTerrainHeight(cx, cz, isSpace));
+    const cookGroup = new THREE.Group();
+    cookGroup.position.set(cx, cy, cz);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      addToonMesh(cookGroup, new THREE.DodecahedronGeometry(0.24, 0), toonMat(0x78716c, { flatShading: true }), {
+        pos: [Math.cos(a) * 0.85, 0.14, Math.sin(a) * 0.85],
+      });
+    }
+    const flame = addToonMesh(
+      cookGroup,
+      new THREE.ConeGeometry(0.45, 0.9, 8),
+      toonMat(0xf97316, { emissive: 0xf59e0b, emissiveIntensity: 0.95 }),
+      { pos: [0, 0.45, 0], castShadow: false }
+    );
+    const potHolder = new THREE.Group();
+    potHolder.position.set(0, 0.55, 0);
+    cookGroup.add(potHolder);
+    const potModel = await loadStaticProp(ASSET_URLS.zeldaCookingPot, { targetHeight: 0.95 });
+    if (loadId !== this.loadToken) return;
+    if (potModel) {
+      potHolder.add(potModel);
+    } else {
+      addToonMesh(potHolder, new THREE.SphereGeometry(0.55, 14, 12), toonMat(0x334155), { pos: [0, 0.38, 0], scale: [1.1, 0.85, 1.1] });
+    }
+    const cookLabel = createTextSprite("🍲 英语烹饪锅", "#fef3c7", "#9a3412", 38);
+    cookLabel.position.set(0, 2.25, 0);
+    cookLabel.scale.set(1.75, 0.48, 1);
+    cookGroup.add(cookLabel);
+    this.worldGroup.add(cookGroup);
+    this.cookingStation = { group: cookGroup, potHolder, flame, x: cx, y: cy, z: cz, cookTimer: 0 };
+
+    // 2. Ancient Sheikah English Shrine on East Highland ([14.2, -13.4])
+    const sx = 14.2;
+    const sz = -13.4;
+    const sy = Math.max(0, getTerrainHeight(sx, sz, isSpace));
+    const shrineGroup = new THREE.Group();
+    shrineGroup.position.set(sx, sy, sz);
+
+    const tower = await loadStaticProp(ASSET_URLS.zeldaShrineTower, { targetHeight: 6.4 });
+    if (loadId !== this.loadToken) return;
+    if (tower) shrineGroup.add(tower);
+    else addToonMesh(shrineGroup, new THREE.ConeGeometry(2.1, 5.8, 6), toonMat(0x334155), { pos: [0, 2.9, 0] });
+
+    // Flanking Ancient Stone Pillars
+    for (const px of [-2.4, 2.4]) {
+      const pil = await loadStaticProp(ASSET_URLS.zeldaPillar, { targetHeight: 2.8 });
+      if (pil && loadId === this.loadToken) {
+        pil.position.set(px, 0, 1.8);
+        shrineGroup.add(pil);
+      }
+    }
+    // Glowing Sheikah Cyan Rune Ring + Tall Skyward Beacon Beam + Floating Spirit Orb
+    const runeRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.3, 2.75, 32),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    runeRing.rotation.x = -Math.PI / 2;
+    runeRing.position.y = 0.1;
+    shrineGroup.add(runeRing);
+
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.35, 22, 16, 1, true), beamMat);
+    beam.position.set(0, 11.2, 0);
+    shrineGroup.add(beam);
+
+    const orbMat = toonMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.9, roughness: 0.15 });
+    const orb = addToonMesh(shrineGroup, new THREE.OctahedronGeometry(0.55, 1), orbMat, { pos: [0, 2.6, 2.05], castShadow: false });
+    const shrineLabel = createTextSprite("🔮 古代英语神庙", "#e0f2fe", "#0369a1", 36);
+    shrineLabel.position.set(0, 7.2, 0);
+    shrineLabel.scale.set(2.35, 0.62, 1);
+    shrineGroup.add(shrineLabel);
+    this.worldGroup.add(shrineGroup);
+    this.sheikahShrine = { group: shrineGroup, runeRing, beamMat, orb, orbMat, x: sx, y: sy, z: sz, unlocked: false };
+
+    // 3. Three Sculpted KayKit Gold Treasure Chests across Hyrule!
+    const chestSpots = [
+      { x: -9.4, z: -5.8, rotY: 0.65, url: ASSET_URLS.zeldaChestGold, word: words[0] || "apple" },
+      { x: 15.6, z: -3.8, rotY: -0.9, url: ASSET_URLS.zeldaChest, word: words[1] || "banana" },
+      { x: 1.0, z: 7.4, rotY: 2.6, url: ASSET_URLS.zeldaChestGold, word: words[2] || "orange" },
+    ];
+    for (let i = 0; i < chestSpots.length; i++) {
+      const sp = chestSpots[i];
+      const gy = Math.max(0, getTerrainHeight(sp.x, sp.z, isSpace));
+      const cg = new THREE.Group();
+      cg.position.set(sp.x, gy, sp.z);
+      const model = await loadStaticProp(sp.url, { targetHeight: 1.05 });
+      if (loadId !== this.loadToken) return;
+      if (model) {
+        model.rotation.y = sp.rotY;
+        cg.add(model);
+      } else {
+        addToonMesh(cg, new THREE.BoxGeometry(1.1, 0.78, 0.8), toonMat(0xd97706), { pos: [0, 0.39, 0] });
+      }
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.88, 1.08, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.07;
+      cg.add(ring);
+
+      const gem = addToonMesh(cg, new THREE.OctahedronGeometry(0.35, 0), toonMat(0x22c55e, { emissive: 0x16a34a, emissiveIntensity: 0.65 }), {
+        pos: [0, 1.5, 0],
+        scale: [0.75, 1.35, 0.55],
+      });
+      gem.visible = false;
+      this.worldGroup.add(cg);
+      this.zeldaChests.push({ id: `chest-${i}`, word: sp.word, group: cg, ring, gem, x: sp.x, y: gy, z: sp.z, opened: false, popTimer: 0 });
+    }
+
+    // 4. Three Hidden Korok Leaf Spirits (呀哈哈！隐藏单词小精灵!)
+    const korokSpots = [
+      { x: -6.4, z: 3.6, hint: "花环旁边", word: words[0] || "apple" },
+      { x: 9.2, z: 3.6, hint: "东桥草地", word: words[1] || "banana" },
+      { x: -12.0, z: -9.8, hint: "风车山坡", word: words[3] || words[2] || "strawberry" },
+    ];
+    for (let i = 0; i < korokSpots.length; i++) {
+      const ks = korokSpots[i];
+      const gy = Math.max(0, getTerrainHeight(ks.x, ks.z, isSpace));
+      const kg = new THREE.Group();
+      kg.position.set(ks.x, gy, ks.z);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.75, 0.96, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.07;
+      kg.add(ring);
+
+      // Cute 3D Korok Leaf Spirit (pops up with "Ya-ha-ha!" when discovered!)
+      const spirit = new THREE.Group();
+      addToonMesh(spirit, new THREE.CapsuleGeometry(0.28, 0.42, 6, 10), toonMat(0xa16207), { pos: [0, 0.52, 0] });
+      addToonMesh(spirit, new THREE.SphereGeometry(0.4, 12, 10), toonMat(0x22c55e), { pos: [0, 0.72, 0.22], scale: [1.1, 1.25, 0.25] });
+      for (const ex of [-0.12, 0.12]) {
+        addToonMesh(spirit, new THREE.SphereGeometry(0.055, 6, 6), toonMat(0x111827), { pos: [ex, 0.76, 0.34], castShadow: false });
+      }
+      const propLeaf = new THREE.Group();
+      propLeaf.position.set(0, 1.15, 0);
+      addToonMesh(propLeaf, new THREE.BoxGeometry(0.68, 0.05, 0.18), toonMat(0x4ade80), { castShadow: false });
+      spirit.add(propLeaf);
+      const tag = createTextSprite(`🌰 Ya-ha-ha! ${ks.word}`, "#fef9c3", "#15803d", 36);
+      tag.position.set(0, 1.85, 0);
+      tag.scale.set(2.0, 0.5, 1);
+      spirit.add(tag);
+      spirit.visible = false;
+      kg.add(spirit);
+
+      this.worldGroup.add(kg);
+      this.koroks.push({ id: `korok-${i}`, word: ks.word, hint: ks.hint, group: kg, ring, spirit, propLeaf, x: ks.x, y: gy, z: ks.z, found: false, popTimer: 0 });
+    }
   }
 
   setTricksterEnabled(enabled) {
@@ -673,6 +953,12 @@ export class WonderWorld3D {
         this.trickster && this.tricksterEnabled
           ? { x: this.trickster.root.position.x, z: this.trickster.root.position.z, befriended: this.trickster.befriended }
           : null,
+      shrine: this.sheikahShrine
+        ? { x: this.sheikahShrine.x, z: this.sheikahShrine.z, unlocked: this.sheikahShrine.unlocked }
+        : null,
+      cookingPot: this.cookingStation ? { x: this.cookingStation.x, z: this.cookingStation.z } : null,
+      chests: this.zeldaChests.filter((c) => !c.opened).map((c) => ({ x: c.x, z: c.z })),
+      koroks: this.koroks.filter((k) => !k.found).map((k) => ({ x: k.x, z: k.z })),
     };
   }
 
@@ -694,6 +980,12 @@ export class WonderWorld3D {
     this.currentZone = "";
     this.trickster = null;
     this.nearTrickster = false;
+    this.zeldaChests = [];
+    this.koroks = [];
+    this.cookingStation = null;
+    this.sheikahShrine = null;
+    this.gliding = false;
+    this.stamina = 1.0;
     this.clearTricksterBubble();
     this.endDemoFocus();
 
@@ -800,6 +1092,8 @@ export class WonderWorld3D {
 
     // 4b. Spawn the theme-matched KayKit Skeleton Trickster in the independent North Waterfall Clearing!
     this._spawnNorthClearingTrickster(unit, myLoad);
+    // 4c. Spawn Zelda Hyrule Adventure Landmarks: Sheikah English Shrine, Cooking Pot, Gold Chests & Korok Spirits!
+    this._spawnZeldaAdventureLandmarks(unit, myLoad);
 
     // 5. Mario "?" Blocks & Power Stars cleanly positioned around the scenic play area (NEVER blocking camera lens!)
     const words = (unit.targetWords || []).slice(0, 8);
@@ -1092,19 +1386,45 @@ export class WonderWorld3D {
 
   triggerJump() {
     const isSpace = this.currentUnit?.theme === "space";
-    const gy = getTerrainHeight(this.player.root.position.x, this.player.root.position.z, isSpace);
+    const gy = Math.max(-0.25, getTerrainHeight(this.player.root.position.x, this.player.root.position.z, isSpace));
     if (this.playerState.y <= gy + 0.65) {
-      this.playerState.vy = 8.4;
+      this.playerState.vy = 8.8;
       this.playerState.squash = 1.2;
+      this.gliding = false;
       if (this.player.glbRig) this.player.glbRig.anim.play("jump", true);
       this._spawnDust(this.player.root.position.x, this.playerState.y, this.player.root.position.z, 6);
       if (this.callbacks.onJump) this.callbacks.onJump();
+    } else if (!this.gliding && this.stamina > 0.12) {
+      // Mid-air 2nd Space press opens the iconic 3D Zelda Paraglider!
+      this.gliding = true;
+      this.playerState.vy = Math.max(this.playerState.vy, 1.4);
+      if (this.callbacks.onParagliderOpen) this.callbacks.onParagliderOpen();
+    } else if (this.gliding) {
+      this.gliding = false;
     }
   }
 
   triggerWave() {
     this.playerState.waveTimer = 1.6;
     if (this.player.glbRig) this.player.glbRig.anim.play("wave", true);
+    // Pressing E / Waving near a Zelda Chest or Cooking Pot interacts with it!
+    const px = this.player.root.position.x;
+    const pz = this.player.root.position.z;
+    for (const ch of this.zeldaChests) {
+      if (!ch.opened && Math.hypot(ch.x - px, ch.z - pz) < 2.6) {
+        this.openZeldaChest(ch);
+        return;
+      }
+    }
+    if (this.cookingStation && Math.hypot(this.cookingStation.x - px, this.cookingStation.z - pz) < 2.8) {
+      if (this.callbacks.onInteractCookingPot) this.callbacks.onInteractCookingPot();
+      return;
+    }
+    if (this.sheikahShrine && Math.hypot(this.sheikahShrine.x - px, this.sheikahShrine.z - pz) < 4.5) {
+      this.startShrineFocus();
+      if (this.callbacks.onApproachShrine) this.callbacks.onApproachShrine();
+      return;
+    }
     if (this.callbacks.onWave) this.callbacks.onWave(this.nearestNpcId);
   }
 
@@ -1204,9 +1524,22 @@ export class WonderWorld3D {
     const moveX = inputX * cosY + inputZ * sinY;
     const moveZ = -inputX * sinY + inputZ * cosY;
 
-    const speed = 7.2;
+    const sprinting = (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")) && this.stamina > 0.04;
+    const speed = this.gliding ? 8.6 : sprinting ? 11.4 : 7.2;
     const mag = Math.hypot(moveX, moveZ);
     const moving = mag > 0.05;
+    if (moving && sprinting && !this.gliding) {
+      this.stamina = Math.max(0, this.stamina - dt * 0.32);
+    } else if (this.gliding) {
+      this.stamina = Math.max(0, this.stamina - dt * 0.22);
+      if (this.stamina <= 0.02) this.gliding = false;
+    } else {
+      this.stamina = Math.min(1, this.stamina + dt * 0.38);
+    }
+    if (this.callbacks.onStaminaChange && (Math.abs(this.stamina - this.lastStaminaUi) > 0.02 || this.gliding)) {
+      this.lastStaminaUi = this.stamina;
+      this.callbacks.onStaminaChange(this.stamina, this.gliding ? "glide" : sprinting && moving ? "sprint" : "");
+    }
     if (moving) {
       const nx = moveX / Math.max(mag, 1);
       const nz = moveZ / Math.max(mag, 1);
@@ -1242,8 +1575,16 @@ export class WonderWorld3D {
     }
 
     const wasAir = this.playerState.y > groundY + 0.12;
-    this.playerState.vy -= 19.5 * dt;
+    this.playerState.vy -= (this.gliding ? 5.2 : 19.5) * dt;
+    if (this.gliding) this.playerState.vy = Math.max(this.playerState.vy, -2.1);
     this.playerState.y = Math.max(groundY, this.playerState.y + this.playerState.vy * dt);
+    if (this.playerState.y <= groundY + 0.06) {
+      this.gliding = false;
+    }
+    if (this.paraglider) {
+      this.paraglider.visible = this.gliding;
+      if (this.gliding) this.paraglider.rotation.z = Math.sin(t * 4) * 0.08;
+    }
     if (wasAir && this.playerState.y <= groundY + 0.04) {
       this.playerState.squash = 0.84;
       this.playerState.vy = 0;
@@ -1465,6 +1806,46 @@ export class WonderWorld3D {
           }
           if (onImpact) onImpact();
         }
+      }
+    }
+
+    // 4c. Animate Hyrule Cooking Pot, Ancient Sheikah Shrine, Gold Chests & Hidden Korok Leaf Spirits!
+    if (this.cookingStation) {
+      const cs = this.cookingStation;
+      cs.flame.scale.set(1 + Math.sin(t * 15) * 0.12, 1 + Math.cos(t * 19) * 0.22, 1 + Math.sin(t * 15) * 0.12);
+      if (cs.cookTimer > 0) {
+        cs.cookTimer -= dt;
+        cs.potHolder.position.y = 0.55 + Math.abs(Math.sin(t * 16)) * 0.38;
+        cs.potHolder.rotation.z = Math.sin(t * 18) * 0.16;
+      } else {
+        cs.potHolder.position.y = 0.55;
+        cs.potHolder.rotation.z = 0;
+      }
+    }
+    if (this.sheikahShrine) {
+      const sh = this.sheikahShrine;
+      sh.runeRing.rotation.z = t * (sh.unlocked ? 1.6 : 0.7);
+      sh.orb.rotation.y = t * 1.8;
+      sh.orb.position.y = 2.6 + Math.sin(t * 2.5) * 0.24;
+    }
+    for (const ch of this.zeldaChests) {
+      ch.ring.rotation.z = t * 1.1;
+      if (ch.opened && ch.popTimer > 0) {
+        ch.popTimer -= dt;
+        ch.gem.rotation.y += dt * 5;
+        ch.gem.position.y = 1.5 + (1.4 - ch.popTimer) * 0.7;
+      } else if (ch.opened) {
+        ch.gem.rotation.y += dt * 2.5;
+      }
+    }
+    for (const kr of this.koroks) {
+      kr.ring.rotation.z = t * 1.9;
+      if (!kr.found && Math.hypot(kr.x - px, kr.z - pz) < 1.65) {
+        this.discoverKorok(kr);
+      }
+      if (kr.found) {
+        kr.propLeaf.rotation.y += dt * 12;
+        kr.spirit.position.y = Math.abs(Math.sin(t * 4.5)) * 0.18;
       }
     }
 

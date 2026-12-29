@@ -843,6 +843,83 @@ button, input, select, textarea {
   font-size: 14px;
 }
 
+/* Zelda Stamina Wheel, Cooking Pot Strip & Ancient Sheikah Shrine Strip */
+.zelda-hud-pill {
+  gap: 7px;
+  font-size: 12.5px;
+}
+
+.zelda-stamina-wrap {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(58px, -50%);
+  z-index: 25;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.zelda-cook-strip {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.42), rgba(234, 88, 12, 0.3));
+  border: 1.5px solid rgba(253, 224, 71, 0.72);
+}
+
+.zelda-cook-strip.active {
+  display: flex;
+}
+
+.zelda-cook-strip .tpr-card-btn {
+  flex-direction: row;
+  gap: 5px;
+  padding: 5px 7px;
+}
+
+.zelda-cook-strip .tpr-card-icon {
+  font-size: 20px;
+}
+
+.zelda-cook-strip .tpr-card-word {
+  font-size: 13px;
+}
+
+.zelda-shrine-strip {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(3, 105, 161, 0.46), rgba(30, 64, 175, 0.38));
+  border: 1.5px solid rgba(125, 211, 252, 0.8);
+}
+
+.zelda-shrine-strip.active {
+  display: flex;
+}
+
+.zelda-shrine-strip .tpr-card-btn {
+  flex-direction: row;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.zelda-shrine-strip .tpr-card-icon {
+  font-size: 22px;
+}
+
+.zelda-shrine-strip .tpr-card-word {
+  font-size: 14px;
+}
+
 /* ==================== CLEAN FULL-SCREEN NINTENDO TV HUD ==================== */
 .tv-topbar-minimal {
   position: absolute;

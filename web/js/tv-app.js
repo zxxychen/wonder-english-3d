@@ -25,6 +25,12 @@ const state = {
   transcript: [],
   masteredWords: new Set(),
   collectedStars: 0,
+  zeldaHearts: 3,
+  koroksFound: 0,
+  chestsOpened: 0,
+  shrineUnlocked: false,
+  cookPot: { active: false, ingredients: [] },
+  shrineTrial: { active: false, stage: 0, queue: [], currentWord: "" },
   missionsDone: [false, false, false],
   sessionStartMs: Date.now(),
   eyeCareRemainSec: 900,
@@ -70,6 +76,25 @@ const els = {
   unitSelect: document.getElementById("unit-select"),
   levelBtns: document.querySelectorAll(".level-tab"),
   starCount: document.getElementById("star-count"),
+  zeldaHearts: document.getElementById("zelda-hearts"),
+  korokCount: document.getElementById("korok-count"),
+  chestCount: document.getElementById("chest-count"),
+  shrineCount: document.getElementById("shrine-count"),
+  staminaWrap: document.getElementById("zelda-stamina-wrap"),
+  staminaArc: document.getElementById("zelda-stamina-arc"),
+  staminaLabel: document.getElementById("zelda-stamina-label"),
+  cookBanner: document.getElementById("cook-banner"),
+  cookPotSlots: document.getElementById("cook-pot-slots"),
+  cookNowBtn: document.getElementById("cook-now-btn"),
+  cookCloseBtn: document.getElementById("cook-close-btn"),
+  cookPrompt: document.getElementById("cook-prompt"),
+  cookIngredientsRow: document.getElementById("cook-ingredients-row"),
+  shrineBanner: document.getElementById("shrine-banner"),
+  shrineStagePill: document.getElementById("shrine-stage-pill"),
+  shrineHearBtn: document.getElementById("shrine-hear-btn"),
+  shrineCloseBtn: document.getElementById("shrine-close-btn"),
+  shrinePrompt: document.getElementById("shrine-prompt"),
+  shrineOptionsRow: document.getElementById("shrine-options-row"),
   stickerBar: document.getElementById("sticker-bar"),
   eyeCareTimer: document.getElementById("eyecare-timer"),
   eyeCareModal: document.getElementById("eyecare-modal"),
@@ -448,6 +473,208 @@ function respondToTricksterBubble(spokenText) {
   return true;
 }
 
+/* ==================== ZELDA HYRULE COOKING POT & ANCIENT SHEIKAH SHRINE ==================== */
+function closeZeldaPanels() {
+  state.cookPot.active = false;
+  state.shrineTrial.active = false;
+  els.cookBanner?.classList.remove("active");
+  els.shrineBanner?.classList.remove("active");
+}
+
+function openCookingPotPanel() {
+  if (!state.currentUnit) return;
+  exitShadowMode();
+  if (state.tricksterEncounter.active) exitTricksterEncounter(false);
+  closeZeldaPanels();
+  state.cookPot = { active: true, ingredients: [] };
+  els.cookBanner?.classList.add("active");
+  renderCookingPotPanel();
+  setNpcEnglishLine("Let's cook! Pick two English words for the pot!");
+  setChineseHint("🍲 点击或用麦克风说出 2 个英语食材放进海拉鲁烹饪锅，做出魔法料理加红心 ❤️！");
+  speakEnglish("Let's cook! Put two yummy words in the pot!", 0.82, 1.12);
+}
+
+function renderCookingPotPanel() {
+  const picks = state.cookPot.ingredients;
+  const icons = picks.map((w) => `${lookupWordCard(w).icon} ${w}`).join(" + ");
+  if (els.cookPotSlots) els.cookPotSlots.textContent = picks.length ? `锅里：${icons} (${picks.length}/2)` : "已放食材：0/2";
+  if (els.cookNowBtn) els.cookNowBtn.disabled = picks.length < 2;
+
+  const pool = [...new Set((state.currentUnit?.targetWords || ["apple", "banana", "orange", "strawberry"]).filter(Boolean))].slice(0, 4);
+  if (els.cookIngredientsRow) {
+    els.cookIngredientsRow.innerHTML = "";
+    for (const w of pool) {
+      const c = lookupWordCard(w);
+      const btn = document.createElement("button");
+      btn.className = "tpr-card-btn" + (picks.includes(w) ? " correct" : "");
+      btn.innerHTML = `<span class="tpr-card-icon">${c.icon}</span><span class="tpr-card-word">${w}</span>`;
+      btn.onclick = () => addCookingIngredient(w);
+      els.cookIngredientsRow.appendChild(btn);
+    }
+  }
+  if (picks.length === 2) {
+    const phrase =
+      state.level === "L1"
+        ? `${picks[0]} and ${picks[1]}!`
+        : state.level === "L2"
+          ? `Put ${picks[0]} and ${picks[1]} in the pot!`
+          : `Let's cook sweet ${picks[0]} and ${picks[1]} together!`;
+    if (els.cookPrompt) els.cookPrompt.textContent = `🔥 念出料理咒语并点「开始烹饪」：“${phrase}”`;
+    renderChoices([phrase, "Yummy!"]);
+  }
+}
+
+function addCookingIngredient(word) {
+  if (!state.cookPot.active) return;
+  if (state.cookPot.ingredients.length >= 2) state.cookPot.ingredients.shift();
+  state.cookPot.ingredients.push(word);
+  sfx.playCoin();
+  showWordFlashcard(word, true);
+  renderCookingPotPanel();
+}
+
+function executeZeldaCook() {
+  const picks = state.cookPot.ingredients;
+  if (picks.length < 2) return;
+  const [w1, w2] = picks;
+  const spokenLine = `Put ${w1} and ${w2} in the pot!`;
+  state.transcript.push({
+    role: "child",
+    speaker: state.currentChild?.childName || state.config?.childName || "孩子",
+    text: `[海拉鲁烹饪] ${spokenLine}`,
+    time: nowHHMM(),
+  });
+  state.masteredWords.add(w1.toLowerCase());
+  state.masteredWords.add(w2.toLowerCase());
+  state.collectedStars += 4;
+  state.zeldaHearts = Math.min(5, state.zeldaHearts + 1);
+  sfx.playZeldaCookingJingle();
+  world?.playCookingPotBounce();
+  renderHud();
+  checkUnlockStoryTricksterQuest();
+
+  const dishName = `Sweet ${w1}-${w2} Pie`;
+  setNpcEnglishLine(`Ta-da! You cooked "${dishName}"! Yummy!`);
+  setChineseHint(`🥧 料理大成功！「${dishName}」让你增加了一颗红心 ❤️ 并获得 +4 💎！`);
+  showPraise(`🍲 料理大成功：${dishName} (+1❤️ +4💎)`);
+  speakEnglish(`Ta-da! You cooked ${dishName}! Yummy!`, 0.84, 1.15);
+  state.cookPot.ingredients = [];
+  renderCookingPotPanel();
+}
+
+function openSheikahShrineTrial() {
+  if (!state.currentUnit) return;
+  exitShadowMode();
+  if (state.tricksterEncounter.active) exitTricksterEncounter(false);
+  closeZeldaPanels();
+
+  if (state.shrineUnlocked) {
+    setNpcEnglishLine("The Golden Shrine is already glowing! You are a Hero of English!");
+    setChineseHint("🔮 黄金神庙已为你点亮！快去探索其他宝箱、呀哈哈或北崖瀑布吧~");
+    return;
+  }
+
+  const pool = [...new Set((state.currentUnit.targetWords || ["apple", "banana", "orange"]).filter(Boolean))];
+  const queue = pool.slice(0, 3);
+  while (queue.length < 3) queue.push(pool[queue.length % pool.length] || "apple");
+  state.shrineTrial = { active: true, stage: 0, queue, currentWord: queue[0] };
+  els.shrineBanner?.classList.add("active");
+  sfx.playShrineActivate();
+  renderShrineStage();
+}
+
+function renderShrineStage() {
+  const tr = state.shrineTrial;
+  if (!tr.active) return;
+  const word = tr.queue[tr.stage] || "apple";
+  tr.currentWord = word;
+  const card = lookupWordCard(word);
+  if (els.shrineStagePill) els.shrineStagePill.textContent = `试炼 ${tr.stage + 1}/3`;
+  const trialSentence =
+    state.level === "L1"
+      ? `${word}!`
+      : state.level === "L2"
+        ? `I see ${word}!`
+        : `Unlock the ancient shrine with ${word}, please!`;
+
+  if (els.shrinePrompt) {
+    els.shrinePrompt.textContent = `🔮 第 ${tr.stage + 1} 关符文：大声读出或点选「${card.icon} ${word}」点亮神庙！`;
+  }
+  setNpcEnglishLine(`Shrine Trial ${tr.stage + 1}: Say "${trialSentence}"!`);
+  setChineseHint("🎤 点击麦克风大声读出神庙试炼词，或点击下方对应符文卡！");
+  speakEnglish(`Shrine trial ${tr.stage + 1}. Say ${word}!`, state.level === "L1" ? 0.74 : 0.86, 1.05);
+
+  const pool = [...new Set((state.currentUnit?.targetWords || ["apple", "banana", "orange"]).filter(Boolean))];
+  const dist = pool.filter((w) => w.toLowerCase() !== word.toLowerCase()).slice(0, 2);
+  const opts = [word, ...dist].sort((a, b) => ((a.charCodeAt(0) + tr.stage * 5) % 9) - ((b.charCodeAt(0) + tr.stage * 5) % 9));
+  if (els.shrineOptionsRow) {
+    els.shrineOptionsRow.innerHTML = "";
+    for (const w of opts) {
+      const c = lookupWordCard(w);
+      const btn = document.createElement("button");
+      btn.className = "tpr-card-btn";
+      btn.innerHTML = `<span class="tpr-card-icon">${c.icon}</span><span class="tpr-card-word">${w}</span>`;
+      btn.onclick = () => answerShrineTrial(w);
+      els.shrineOptionsRow.appendChild(btn);
+    }
+  }
+  renderChoices([trialSentence, word]);
+}
+
+function answerShrineTrial(spoken) {
+  const tr = state.shrineTrial;
+  if (!tr.active || !tr.currentWord) return false;
+  const low = String(spoken || "").toLowerCase();
+  const target = tr.currentWord.toLowerCase();
+  const root = target.replace(/s$/, "");
+  if (!low.includes(target) && !low.includes(root)) {
+    sfx.playDemoChime();
+    showWordFlashcard(tr.currentWord, true);
+    showPraise(`再听一遍神庙符文「${tr.currentWord}」哦~`);
+    return true;
+  }
+
+  state.transcript.push({
+    role: "child",
+    speaker: state.currentChild?.childName || state.config?.childName || "孩子",
+    text: `[古代神庙试炼] ${spoken}`,
+    time: nowHHMM(),
+  });
+  state.masteredWords.add(target);
+  state.collectedStars += 3;
+  tr.stage += 1;
+
+  if (tr.stage >= 3) {
+    state.shrineUnlocked = true;
+    state.shrineTrial.active = false;
+    state.collectedStars += 10;
+    state.zeldaHearts = Math.min(5, state.zeldaHearts + 1);
+    state.missionsDone = [true, true, true];
+    sfx.playShrineActivate();
+    sfx.playFriendVictory();
+    world?.unlockShrine();
+    renderHud();
+    if (els.shrineStagePill) els.shrineStagePill.textContent = "🏆 黄金神庙已点亮！";
+    if (els.shrinePrompt) els.shrinePrompt.textContent = "✨ 你获得了古代英语试炼珠 🔮 (+10💎 +1❤️)！";
+    if (els.shrineOptionsRow) els.shrineOptionsRow.innerHTML = "";
+    setNpcEnglishLine("Magnificent! The Ancient Shrine glows gold for you!");
+    setChineseHint("🏆 恭喜通关古代神庙试炼！光柱已化为黄金，获得试炼珠 🔮 + 10卢比！");
+    showPraise("🔮 黄金神庙已点亮！获得试炼珠 +10💎！");
+    speakEnglish("Magnificent! The Ancient Shrine glows gold for you!", 0.84, 1.12);
+    setTimeout(() => {
+      els.shrineBanner?.classList.remove("active");
+      world?.endDemoFocus();
+    }, 3600);
+  } else {
+    sfx.playStarFanfare();
+    showWordFlashcard(target, false);
+    renderHud();
+    showPraise(`✨ 符文点亮 (${tr.stage}/3)！+3💎`);
+    renderShrineStage();
+  }
+  return true;
+}
+
 function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null) {
   return new Promise((resolve) => {
     if (speakingNpcId && world) world.setNpcTalking(speakingNpcId, true);
@@ -497,7 +724,11 @@ function nowHHMM() {
 function renderHud() {
   const unit = state.currentUnit;
   if (!unit) return;
-  els.starCount.textContent = `⭐ ${state.collectedStars}`;
+  els.starCount.textContent = `💎 ${state.collectedStars}`;
+  if (els.zeldaHearts) els.zeldaHearts.textContent = "❤️".repeat(Math.min(5, Math.max(1, state.zeldaHearts)));
+  if (els.korokCount) els.korokCount.textContent = `🌰 ${state.koroksFound}/3`;
+  if (els.chestCount) els.chestCount.textContent = `🎁 ${state.chestsOpened}/3`;
+  if (els.shrineCount) els.shrineCount.textContent = `🔮 ${state.shrineUnlocked ? 1 : 0}/1`;
   if (els.stickerBar) {
     const filled = Math.min(3, Math.floor((state.collectedStars + state.masteredWords.size) / 2));
     const badges = ["🏅", "🌟", "👑"];
@@ -697,6 +928,41 @@ function renderMiniMapLoop() {
     ctx.stroke();
   }
 
+  // Ancient Sheikah Shrine Diamond on Zelda Mini-Map!
+  if (radar.shrine) {
+    const sx = toMap(radar.shrine.x);
+    const sz = toMap(radar.shrine.z);
+    ctx.fillStyle = radar.shrine.unlocked ? "#facc15" : "#38bdf8";
+    ctx.beginPath();
+    ctx.moveTo(sx, sz - 6);
+    ctx.lineTo(sx + 6, sz);
+    ctx.lineTo(sx, sz + 6);
+    ctx.lineTo(sx - 6, sz);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Cooking Pot Flame Dot + Unopened Chests + Hidden Korok Leaves
+  if (radar.cookingPot) {
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.arc(toMap(radar.cookingPot.x), toMap(radar.cookingPot.z), 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#fbbf24";
+  for (const c of radar.chests || []) {
+    ctx.fillRect(toMap(c.x) - 3, toMap(c.z) - 3, 6, 6);
+  }
+  ctx.fillStyle = "#86efac";
+  for (const k of radar.koroks || []) {
+    ctx.beginPath();
+    ctx.arc(toMap(k.x), toMap(k.z), 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Player directional arrow
   const px = toMap(radar.player.x);
   const pz = toMap(radar.player.z);
@@ -758,7 +1024,20 @@ async function sendChildTurn(text = "", gesture = "") {
   const cleanText = (text || "").trim();
   if (!cleanText && !gesture) return;
 
-  // If currently in North Clearing Trickster Encounter, spoken English bounces the Word Bubble!
+  // Route spoken English directly into active Zelda encounter (Shrine Trial / Cooking Pot / Trickster Bubble)!
+  if (state.shrineTrial.active && cleanText) {
+    answerShrineTrial(cleanText);
+    return;
+  }
+  if (state.cookPot.active && cleanText) {
+    const pool = state.currentUnit.targetWords || [];
+    const hit = pool.find((w) => cleanText.toLowerCase().includes(w.toLowerCase().replace(/s$/, "")));
+    if (hit) {
+      addCookingIngredient(hit);
+      if (state.cookPot.ingredients.length >= 2) executeZeldaCook();
+      return;
+    }
+  }
   if (state.tricksterEncounter.active && cleanText) {
     respondToTricksterBubble(cleanText);
     return;
@@ -914,8 +1193,13 @@ function loadUnit(unitId) {
   if (!unit) return;
   exitShadowMode();
   exitTricksterEncounter(false);
+  closeZeldaPanels();
   state.tricksterQuestUnlocked = false;
   state.tricksterEncounter.befriended = false;
+  state.zeldaHearts = 3;
+  state.koroksFound = 0;
+  state.chestsOpened = 0;
+  state.shrineUnlocked = false;
   if (els.questAlertPill) els.questAlertPill.style.display = "none";
   state.currentUnit = unit;
   state.masteredWords.clear();
@@ -1309,6 +1593,46 @@ async function init() {
         else if (state.tricksterEncounter.currentWord) showWordFlashcard(state.tricksterEncounter.currentWord, true);
       }
     },
+    onParagliderOpen: () => {
+      sfx.playParagliderOpen();
+      showPraise("🪂 展开海拉鲁滑翔伞！滑翔探索村落吧~");
+    },
+    onStaminaChange: (stamina, mode) => {
+      if (!els.staminaWrap || !els.staminaArc) return;
+      const show = stamina < 0.99 || !!mode;
+      els.staminaWrap.style.display = show ? "flex" : "none";
+      const dash = 138.2;
+      els.staminaArc.setAttribute("stroke-dashoffset", String((dash * (1 - stamina)).toFixed(1)));
+      els.staminaArc.setAttribute("stroke", stamina < 0.28 ? "#f97316" : "#4ade80");
+      if (els.staminaLabel) els.staminaLabel.textContent = mode === "glide" ? "🪂 滑翔伞" : "⚡ 冲刺";
+    },
+    onOpenChest: (chest) => {
+      state.chestsOpened += 1;
+      state.collectedStars += 5;
+      state.masteredWords.add(chest.word.toLowerCase());
+      sfx.playZeldaChestFanfare();
+      showWordFlashcard(chest.word, true);
+      setNpcEnglishLine(`Treasure Chest! You found "${chest.word}"! (+5 Gems)`);
+      setChineseHint(`🎁 哇！打开海拉鲁宝箱获得课本宝物「${chest.word}」并奖励 +5 💎！`);
+      showPraise(`🎁 发现宝箱宝物：${chest.word} (+5💎)`);
+      renderHud();
+      checkUnlockStoryTricksterQuest();
+    },
+    onFindKorok: (kr) => {
+      state.koroksFound += 1;
+      state.collectedStars += 3;
+      state.masteredWords.add(kr.word.toLowerCase());
+      sfx.playKorokJingle();
+      showWordFlashcard(kr.word, false);
+      setNpcEnglishLine(`Ya-ha-ha! You found me! Say "${kr.word}"!`);
+      setChineseHint(`🌰 呀哈哈！在${kr.hint}找到隐藏单词精灵，获得种子 🌰 (${state.koroksFound}/3)！`);
+      showPraise(`🌰 呀哈哈！找到隐藏单词精灵：${kr.word} (+3💎)`);
+      speakEnglish(`Ya ha ha! You found me! ${kr.word}!`, 0.84, 1.22);
+      renderHud();
+      checkUnlockStoryTricksterQuest();
+    },
+    onInteractCookingPot: () => openCookingPotPanel(),
+    onApproachShrine: () => openSheikahShrineTrial(),
     onStep: () => sfx.playStep(),
     onCollectCoin: () => {
       state.collectedStars += 1;
@@ -1395,14 +1719,38 @@ async function init() {
   document.querySelectorAll(".zone-tp-btn").forEach((b) => {
     b.onclick = () => {
       sfx.playDemoChime();
-      if (b.dataset.zone === "waterfall" && state.tricksterEnabled && !state.tricksterEncounter.befriended) {
+      const z = b.dataset.zone;
+      if (z === "waterfall" && state.tricksterEnabled && !state.tricksterEncounter.befriended) {
         enterTricksterEncounter();
+      } else if (z === "cook") {
+        if (state.tricksterEncounter.active) exitTricksterEncounter(false);
+        world.teleportToZone("cook");
+        openCookingPotPanel();
+      } else if (z === "shrine") {
+        if (state.tricksterEncounter.active) exitTricksterEncounter(false);
+        world.startShrineFocus();
+        openSheikahShrineTrial();
       } else {
         if (state.tricksterEncounter.active) exitTricksterEncounter(false);
-        world.teleportToZone(b.dataset.zone);
+        closeZeldaPanels();
+        world.teleportToZone(z);
       }
     };
   });
+  if (els.cookNowBtn) els.cookNowBtn.onclick = () => executeZeldaCook();
+  if (els.cookCloseBtn) els.cookCloseBtn.onclick = () => closeZeldaPanels();
+  if (els.shrineHearBtn) {
+    els.shrineHearBtn.onclick = () => {
+      if (state.shrineTrial.currentWord) showWordFlashcard(state.shrineTrial.currentWord, true);
+    };
+  }
+  if (els.shrineCloseBtn) {
+    els.shrineCloseBtn.onclick = () => {
+      closeZeldaPanels();
+      world?.endDemoFocus();
+      world?.teleportToZone("village");
+    };
+  }
   if (els.questAlertPill) els.questAlertPill.onclick = () => enterTricksterEncounter();
   if (els.tricksterHintBtn) {
     els.tricksterHintBtn.onclick = () => {

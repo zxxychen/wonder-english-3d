@@ -105,6 +105,51 @@ class SoundFX {
       this._tone(f, off, dur, "triangle", 0.15);
     }
   }
+
+  playZeldaChestFanfare() {
+    // Classic Zelda treasure-chest reveal fanfare (G5 - A5 - B5 - C#6!)
+    const seq = [
+      [783.99, 0.0, 0.14],
+      [880.0, 0.14, 0.14],
+      [987.77, 0.28, 0.14],
+      [1108.73, 0.44, 0.48],
+    ];
+    for (const [f, off, dur] of seq) {
+      this._tone(f, off, dur, "triangle", 0.16);
+      this._tone(f * 0.5, off, dur, "sine", 0.08);
+    }
+  }
+
+  playKorokJingle() {
+    // Sparkling playful Korok "Ya-ha-ha!" xylophone chime
+    const notes = [880, 1174.66, 1318.51, 1567.98, 1760];
+    notes.forEach((f, i) => this._tone(f, i * 0.065, 0.16, "sine", 0.13));
+  }
+
+  playZeldaCookingJingle() {
+    // Playful rhythmic Hyrule cooking pot bounce + delicious chime!
+    const bounce = [
+      [440, 0.0, 0.09],
+      [523.25, 0.12, 0.09],
+      [587.33, 0.24, 0.09],
+      [659.25, 0.36, 0.09],
+      [783.99, 0.5, 0.14],
+      [1046.5, 0.65, 0.36],
+    ];
+    for (const [f, off, dur] of bounce) {
+      this._tone(f, off, dur, "triangle", 0.15);
+    }
+  }
+
+  playShrineActivate() {
+    // Mystical Sheikah ancient cyan-to-gold harmonic chord
+    const notes = [329.63, 493.88, 659.25, 987.77, 1318.51];
+    notes.forEach((f, i) => this._tone(f, i * 0.09, 0.42, "sine", 0.13));
+  }
+
+  playParagliderOpen() {
+    this._tone(360, 0, 0.18, "sine", 0.1, 640);
+  }
 }
 
 export const sfx = new SoundFX();

@@ -36,14 +36,18 @@
     <button id="fc-speak-btn" class="zelda-mini-btn" style="padding:6px 12px;font-size:13px;">🐢 慢读</button>
   </div>
 
-  <!-- Minimal Floating Nintendo HUD (92% Pure Full-Screen 3D World!) -->
+  <!-- Minimal Floating Zelda Adventure HUD (92% Pure Full-Screen 3D Hyrule World!) -->
   <header class="tv-topbar-minimal">
-    <div class="nintendo-pill">
-      <span id="star-count" style="color:#fde047;font-weight:900;">⭐ 0</span>
-      <span id="sticker-bar" title="今日开口贴纸奖励进度" style="letter-spacing:1px;">☆☆☆</span>
-      <span style="opacity:0.4;">|</span>
+    <div class="nintendo-pill zelda-hud-pill">
+      <span id="zelda-hearts" title="海拉鲁生命红心（做英语料理可增加红心！）" style="letter-spacing:1px;">❤️❤️❤️</span>
+      <span style="opacity:0.35;">|</span>
+      <span id="star-count" style="color:#4ade80;font-weight:900;" title="英语卢比星钻">💎 0</span>
+      <span id="korok-count" style="color:#fde047;font-weight:900;" title="隐藏呀哈哈单词精灵">🌰 0/3</span>
+      <span id="chest-count" style="color:#fbbf24;font-weight:900;" title="已开启海拉鲁宝箱">🎁 0/3</span>
+      <span id="shrine-count" style="color:#38bdf8;font-weight:900;" title="古代英语神庙试炼珠">🔮 0/1</span>
+      <span id="sticker-bar" style="display:none;">☆☆☆</span>
+      <span style="opacity:0.35;">|</span>
       <span id="hud-child-badge" style="font-weight:800;">乐乐 · L1</span>
-      <span style="opacity:0.4;">|</span>
       <span id="eyecare-timer" style="color:#6ee7b7;font-weight:800;">👀 15:00</span>
     </div>
 
@@ -60,13 +64,23 @@
     </div>
   </header>
 
-  <!-- Compact Circular Zelda Mini-Map (Bottom Right) -->
-  <aside class="zelda-minimap" title="点击下方按钮可快速传送；鼠标拖动或按 Q/R 可旋转视角">
+  <!-- Live Zelda Green Stamina Wheel (Only appears when Sprinting with Shift or Paragliding with Space×2!) -->
+  <div id="zelda-stamina-wrap" class="zelda-stamina-wrap" style="display:none;">
+    <svg width="56" height="56" viewBox="0 0 56 56">
+      <circle cx="28" cy="28" r="22" fill="rgba(15,23,42,0.55)" stroke="rgba(255,255,255,0.22)" stroke-width="6"></circle>
+      <circle id="zelda-stamina-arc" cx="28" cy="28" r="22" fill="none" stroke="#4ade80" stroke-width="6" stroke-linecap="round"
+        stroke-dasharray="138.2" stroke-dashoffset="0" transform="rotate(-90 28 28)"></circle>
+    </svg>
+    <div id="zelda-stamina-label" style="font-size:10px;font-weight:900;color:#bbf7d0;text-align:center;">⚡ 滑翔/冲刺</div>
+  </div>
+
+  <!-- Compact Circular Zelda Sheikah Mini-Map (Bottom Right) -->
+  <aside class="zelda-minimap" title="点击下方快捷传送至海拉鲁地标；按 Shift 冲刺 · 空中连按空格开滑翔伞！">
     <canvas id="minimap-canvas" width="112" height="112"></canvas>
     <div class="minimap-tp-row">
-      <button class="tp-chip zone-tp-btn" data-zone="village">村落</button>
-      <button class="tp-chip zone-tp-btn" data-zone="plaza">喷泉</button>
-      <button class="tp-chip zone-tp-btn" data-zone="windmill">风车</button>
+      <button class="tp-chip zone-tp-btn" data-zone="village">🏡村落</button>
+      <button class="tp-chip zone-tp-btn" data-zone="cook" title="前往英语烹饪锅做海拉鲁料理">🍲烹饪</button>
+      <button class="tp-chip zone-tp-btn" data-zone="shrine" title="前往东侧高地古代英语神庙">🔮神庙</button>
       <button class="tp-chip zone-tp-btn" data-zone="waterfall" title="前往北崖瀑布调皮怪营地">🧭北崖</button>
     </div>
   </aside>
@@ -82,6 +96,38 @@
 
   <!-- Sleek Zelda-Style Translucent Cinematic Dialogue Bar (Bottom Center) -->
   <section class="zelda-dialogue-bar">
+    <!-- Hyrule English Cooking Pot Strip (BotW Campfire Cooking Craft!) -->
+    <div id="cook-banner" class="zelda-cook-strip">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong style="font-size:14px;color:#fde047;">🍲 海拉鲁英语烹饪锅</strong>
+          <span id="cook-pot-slots" style="font-size:13px;padding:2px 10px;border-radius:999px;background:rgba(255,255,255,0.16);color:#fef9c3;font-weight:800;">已放食材：0/2</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="cook-now-btn" class="zelda-mini-btn" style="background:rgba(245,158,11,0.55);border-color:#fde047;" disabled>🔥 开始烹饪!</button>
+          <button id="cook-close-btn" class="zelda-mini-btn">收起</button>
+        </div>
+      </div>
+      <div id="cook-prompt" style="font-size:13px;color:#fef3c7;">选 2 种英语食材丢进锅里（或直接用麦克风说出食材名），做出魔法料理加红心 ❤️！</div>
+      <div id="cook-ingredients-row" class="tpr-quiz-row" style="grid-template-columns:repeat(4,1fr);margin:2px 0 0;"></div>
+    </div>
+
+    <!-- Ancient Sheikah English Shrine Trial Strip (3-Stage Mastery Gate!) -->
+    <div id="shrine-banner" class="zelda-shrine-strip">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong style="font-size:14px;color:#7dd3fc;">🔮 古代英语试炼神庙 · Sheikah Trial</strong>
+          <span id="shrine-stage-pill" style="font-size:12px;padding:2px 10px;border-radius:999px;background:rgba(56,189,248,0.28);color:#e0f2fe;font-weight:900;">试炼 1/3</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="shrine-hear-btn" class="zelda-mini-btn">🐢 听试炼题</button>
+          <button id="shrine-close-btn" class="zelda-mini-btn">🏡 回村落</button>
+        </div>
+      </div>
+      <div id="shrine-prompt" style="font-size:14px;font-weight:800;color:#e0f2fe;">✨ 念出神庙符文对应的英语单词，把蓝光点亮成黄金神庙！</div>
+      <div id="shrine-options-row" class="tpr-quiz-row" style="margin:2px 0 0;"></div>
+    </div>
+
     <!-- Zero-Violence Trickster Befriending & Bubble-Bounce Strip (Only visible inside North Clearing Encounter!) -->
     <div id="trickster-banner" class="zelda-trickster-strip">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">

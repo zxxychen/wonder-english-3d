@@ -81,6 +81,16 @@ export const ASSET_URLS = {
   mktChair: "/models/kaykit_market/chair_a.gltf",
   mktPie: "/models/kaykit_market/pie.gltf",
 
+  // Local CC0 KayKit Zelda Adventure Landmarks (Shrine, Chests, Pillars, Torches, Cooking Pot, Tent)
+  zeldaShrineTower: "/models/kaykit_zelda/shrine_tower.gltf",
+  zeldaShrineBase: "/models/kaykit_zelda/shrine_base.gltf",
+  zeldaTent: "/models/kaykit_zelda/tent_camp.gltf",
+  zeldaChestGold: "/models/kaykit_zelda/chest_gold.glb",
+  zeldaChest: "/models/kaykit_zelda/chest.glb",
+  zeldaPillar: "/models/kaykit_zelda/pillar.glb",
+  zeldaTorch: "/models/kaykit_zelda/torch_mounted.glb",
+  zeldaCookingPot: "/models/kaykit_zelda/cooking_pot.gltf",
+
   // Verified Animated Wildlife & Fallback
   robotExpressive: `${THREE_CDN}/RobotExpressive/RobotExpressive.glb`,
   fox: `${KHRONOS_CDN}/Fox/glTF-Binary/Fox.glb`,
