@@ -9,6 +9,7 @@ import { WonderWorld3D } from "./tv-world.js";
 import { renderQrSvg } from "./qrcode-min.js";
 import { sfx } from "./sound-fx.js";
 import { buildTprChallenge, lookupWordCard, pickPhraseIcon } from "./pedagogy.js";
+import { createPoseEngine } from "./pose-engine.js";
 
 const state = {
   info: null,
@@ -101,6 +102,15 @@ const els = {
   eyeCareFinishBtn: document.getElementById("eyecare-finish-btn"),
   eyeCareExtendBtn: document.getElementById("eyecare-extend-btn"),
   demoPlayBtn: document.getElementById("demo-play-btn"),
+  compendiumBtn: document.getElementById("compendium-btn"),
+  compendiumModal: document.getElementById("compendium-modal"),
+  closeCompendiumBtn: document.getElementById("close-compendium-btn"),
+  compendiumGrid: document.getElementById("compendium-grid"),
+  compendiumSub: document.getElementById("compendium-sub"),
+  horseMountBtn: document.getElementById("horse-mount-btn"),
+  motionActionPill: document.getElementById("motion-action-pill"),
+  webcamOverlay: document.getElementById("webcam-overlay"),
+  webcamCalibBtn: document.getElementById("webcam-calib-btn"),
   tprQuizBtn: document.getElementById("tpr-quiz-btn"),
   immersionToggleBtn: document.getElementById("immersion-toggle-btn"),
   timeCycleBtn: document.getElementById("time-cycle-btn"),
@@ -175,6 +185,39 @@ function showPraise(text) {
   els.praiseToast.classList.add("show");
   clearTimeout(showPraise._t);
   showPraise._t = setTimeout(() => els.praiseToast.classList.remove("show"), 2800);
+}
+
+function showMotionActionBadge(label) {
+  if (!label || !els.motionActionPill) return;
+  els.motionActionPill.textContent = `🎥 识别到真人动作：${label}`;
+  els.motionActionPill.classList.add("show");
+  clearTimeout(showMotionActionBadge._t);
+  showMotionActionBadge._t = setTimeout(() => els.motionActionPill.classList.remove("show"), 1900);
+}
+
+function openHyruleCompendium() {
+  if (!els.compendiumModal || !els.compendiumGrid || !state.currentUnit) return;
+  const words = [...new Set((state.currentUnit.targetWords || []).filter(Boolean))];
+  const unlockedCount = words.filter((w) => state.masteredWords.has(w.toLowerCase())).length;
+  if (els.compendiumSub) {
+    els.compendiumSub.textContent = `当前世界「${state.currentUnit.title}」已点亮 ${unlockedCount}/${words.length} 张金色词卡 · 点击任意词卡可听慢速拼读！`;
+  }
+  els.compendiumGrid.innerHTML = "";
+  for (const w of words) {
+    const card = lookupWordCard(w);
+    const unlocked = state.masteredWords.has(w.toLowerCase());
+    const btn = document.createElement("button");
+    btn.className = "compendium-card" + (unlocked ? " unlocked" : "");
+    btn.innerHTML = `
+      <span class="compendium-icon">${card.icon}</span>
+      <span class="compendium-word">${w}</span>
+      <span class="compendium-meta">${card.syllables}${card.cn ? " · " + card.cn : ""}</span>
+      <span class="compendium-meta" style="color:${unlocked ? "#d97706" : "#94a3b8"};">${unlocked ? "⭐ 已点亮" : "🔒 点击学读"}</span>
+    `;
+    btn.onclick = () => showWordFlashcard(w, true);
+    els.compendiumGrid.appendChild(btn);
+  }
+  els.compendiumModal.classList.add("open");
 }
 
 /** Pop a big picture-word flashcard (Direct Method for pre-readers ages 3–12) and speak it slowly! */
@@ -1245,9 +1288,24 @@ function connectWebSocket() {
     } else if (msg.type === "pose") {
       world.applyMotionPose(msg);
     } else if (msg.type === "gesture") {
-      if (msg.gesture === "wave") world.triggerWave();
-      if (msg.gesture === "jump") world.triggerJump();
-      if (msg.gesture === "celebrate") world.triggerCelebrate();
+      if (msg.gesture === "wave" || msg.gesture === "squat") {
+        world.triggerWave();
+        showMotionActionBadge(msg.gesture === "squat" ? "🎁 下蹲开箱/互动!" : "👋 挥手互动!");
+      }
+      if (msg.gesture === "jump") {
+        world.triggerJump();
+        showMotionActionBadge("🦘 跳跃!");
+      }
+      if (msg.gesture === "glide") {
+        world.applyMotionPose({ gesture: "glide", actionLabel: "🪂 展开滑翔伞!" });
+      }
+      if (msg.gesture === "horse") {
+        world.toggleHorseMount();
+      }
+      if (msg.gesture === "celebrate") {
+        world.triggerCelebrate();
+        showMotionActionBadge("🙌 双手欢呼!");
+      }
       if (msg.gesture === "demo") startPeerDemoTheater(true);
     } else if (msg.type === "speech" && msg.text) {
       els.chatInput.value = msg.text;
@@ -1270,14 +1328,13 @@ function setupQrModal() {
   els.qrContainer.innerHTML = renderQrSvg(mobileLanUrl, 210);
 }
 
-/* ==================== LOCAL WEBCAM QUICK MOTION FALLBACK ==================== */
-let localCamRaf = 0;
-let prevFrameData = null;
+/* ==================== LOCAL WEBCAM 33-KEYPOINT MEDIAPIPE MOTION CAPTURE ==================== */
+let localPoseEngine = null;
 
 async function toggleLocalWebcam() {
   if (state.localCamActive) {
     state.localCamActive = false;
-    cancelAnimationFrame(localCamRaf);
+    localPoseEngine?.stop();
     state.localStream?.getTracks().forEach((t) => t.stop());
     els.webcamPip.style.display = "none";
     els.localCamBtn.textContent = "📷 本机体感";
@@ -1288,70 +1345,27 @@ async function toggleLocalWebcam() {
     state.localStream = stream;
     state.localCamActive = true;
     els.webcamVideo.srcObject = stream;
+    await els.webcamVideo.play();
     els.webcamPip.style.display = "block";
     els.localCamBtn.textContent = "⏹ 关闭体感";
-    prevFrameData = null;
-    startSimpleOpticalTracker();
+    if (!localPoseEngine) {
+      localPoseEngine = createPoseEngine({
+        videoEl: els.webcamVideo,
+        canvasEl: els.webcamOverlay,
+        onStatus: (txt) => {
+          if (els.webcamStatus) els.webcamStatus.textContent = txt.slice(0, 20);
+        },
+        onPose: (pose) => {
+          world?.applyMotionPose(pose);
+          if (pose.actionLabel && els.webcamStatus) els.webcamStatus.textContent = pose.actionLabel;
+        },
+      });
+    }
+    localPoseEngine.start();
+    showPraise("🦴 本机 33点骨骼体感已开启！试着张臂滑翔或原地跑步吧~");
   } catch (err) {
     alert("无法开启本机摄像头（请确认浏览器权限，或改用手机扫码连接）：" + err.message);
   }
-}
-
-function startSimpleOpticalTracker() {
-  const off = document.createElement("canvas");
-  off.width = 80;
-  off.height = 60;
-  const ctx = off.getContext("2d", { willReadFrequently: true });
-  let cooldownWave = 0;
-  let cooldownJump = 0;
-
-  const loop = () => {
-    if (!state.localCamActive) return;
-    localCamRaf = requestAnimationFrame(loop);
-    if (els.webcamVideo.readyState < 2) return;
-    ctx.drawImage(els.webcamVideo, 0, 0, 80, 60);
-    const frame = ctx.getImageData(0, 0, 80, 60).data;
-
-    if (prevFrameData) {
-      let sumX = 0, totalDiff = 0, topDiff = 0, leftTopDiff = 0, rightTopDiff = 0;
-      for (let y = 0; y < 60; y += 2) {
-        for (let x = 0; x < 80; x += 2) {
-          const i = (y * 80 + x) * 4;
-          const d = Math.abs(frame[i] - prevFrameData[i]) + Math.abs(frame[i + 1] - prevFrameData[i + 1]);
-          if (d > 48) {
-            totalDiff += d;
-            const mx = 80 - x;
-            sumX += mx * d;
-            if (y < 20) {
-              topDiff += d;
-              if (mx < 35) leftTopDiff += d;
-              if (mx > 45) rightTopDiff += d;
-            }
-          }
-        }
-      }
-      const now = performance.now();
-      if (totalDiff > 16000) {
-        const cx = sumX / totalDiff;
-        const leanX = Math.max(-1, Math.min(1, (cx - 40) / 22));
-        const rightRaised = rightTopDiff > 5500 ? 2.1 : 0.2;
-        const leftRaised = leftTopDiff > 5500 ? 2.1 : 0.2;
-        let gesture = "";
-        let isJumping = false;
-        if (topDiff > 15000 && now - cooldownJump > 1200) {
-          isJumping = true;
-          cooldownJump = now;
-        } else if ((rightTopDiff > 9000 || leftTopDiff > 9000) && now - cooldownWave > 1800) {
-          gesture = "wave";
-          cooldownWave = now;
-        }
-        world.applyMotionPose({ leanX, moveZ: 0, leftArmAngle: leftRaised, rightArmAngle: rightRaised, isJumping, gesture });
-        els.webcamStatus.textContent = gesture ? "检测到挥手 👋" : isJumping ? "检测到跳跃 🦘" : `追踪中 X:${leanX.toFixed(1)}`;
-      }
-    }
-    prevFrameData = new Uint8ClampedArray(frame);
-  };
-  loop();
 }
 
 /* ==================== VOICE INPUT ON TV/PC ==================== */
@@ -1633,7 +1647,14 @@ async function init() {
     },
     onInteractCookingPot: () => openCookingPotPanel(),
     onApproachShrine: () => openSheikahShrineTrial(),
-    onStep: () => sfx.playStep(),
+    onMotionAction: (label) => showMotionActionBadge(label),
+    onHorseMountChange: (mounted) => {
+      sfx.playHorseMount();
+      if (els.horseMountBtn) els.horseMountBtn.textContent = mounted ? "🐴下马" : "🐴骑马";
+      showPraise(mounted ? "🐴 骑上海拉鲁小马伊波娜！驰骋草原吧~" : "已下马继续徒步探索~");
+      if (mounted) speakEnglish("Giddy up! Let's ride our horse!", 0.86, 1.12);
+    },
+    onStep: () => (world?.ridingHorse ? sfx.playHorseGallop() : sfx.playStep()),
     onCollectCoin: () => {
       state.collectedStars += 1;
       sfx.playCoin();
@@ -1697,6 +1718,10 @@ async function init() {
   };
 
   els.demoPlayBtn.onclick = () => startPeerDemoTheater(true);
+  if (els.compendiumBtn) els.compendiumBtn.onclick = () => openHyruleCompendium();
+  if (els.closeCompendiumBtn) els.closeCompendiumBtn.onclick = () => els.compendiumModal.classList.remove("open");
+  if (els.horseMountBtn) els.horseMountBtn.onclick = () => world?.toggleHorseMount();
+  if (els.webcamCalibBtn) els.webcamCalibBtn.onclick = () => localPoseEngine?.calibrate();
   if (els.tprQuizBtn) els.tprQuizBtn.onclick = () => startTprListenFindQuiz();
   if (els.immersionToggleBtn) {
     els.immersionToggleBtn.onclick = () => {

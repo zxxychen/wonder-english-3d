@@ -52,6 +52,7 @@
     </div>
 
     <div class="tv-group">
+      <button id="compendium-btn" class="nintendo-pill nintendo-btn" title="打开海拉鲁英语冒险图鉴（点读所有已收集单词！）">📖 图鉴</button>
       <button id="demo-play-btn" class="nintendo-pill nintendo-btn" title="先听两个 NPC 示范对话，再学着说">🎬 听示范</button>
       <button id="tpr-quiz-btn" class="nintendo-pill nintendo-btn" title="听英语找图卡（零汉字门槛 TPR 互动）">🎯 听音找词</button>
       <button id="immersion-toggle-btn" class="nintendo-pill nintendo-btn" title="切换双语提示 / 纯英文沉浸模式">🌐 双语</button>
@@ -82,15 +83,22 @@
       <button class="tp-chip zone-tp-btn" data-zone="cook" title="前往英语烹饪锅做海拉鲁料理">🍲烹饪</button>
       <button class="tp-chip zone-tp-btn" data-zone="shrine" title="前往东侧高地古代英语神庙">🔮神庙</button>
       <button class="tp-chip zone-tp-btn" data-zone="waterfall" title="前往北崖瀑布调皮怪营地">🧭北崖</button>
+      <button id="horse-mount-btn" class="tp-chip" title="骑上/下来海拉鲁小马伊波娜（快捷键 F）">🐴骑马</button>
     </div>
   </aside>
 
-  <!-- Optional Local Webcam PIP -->
+  <!-- Live Camera Motion Recognition Action Pill (Shows recognized physical pose in real time!) -->
+  <div id="motion-action-pill" class="motion-action-pill">🎥 体感动作识别就绪</div>
+
+  <!-- Optional Local Webcam PIP with Real-Time 33-Point Skeleton Canvas Overlay -->
   <div id="webcam-pip" class="tv-webcam-pip" style="display:none;top:76px;left:18px;right:auto;">
-    <video id="webcam-video" autoplay playsinline muted></video>
+    <div style="position:relative;width:100%;height:150px;">
+      <video id="webcam-video" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;"></video>
+      <canvas id="webcam-overlay" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
+    </div>
     <div class="pip-label">
-      <span id="webcam-status">本机体感已开启</span>
-      <span>MIRROR</span>
+      <span id="webcam-status">🦴 33点骨骼体感已开启</span>
+      <button id="webcam-calib-btn" class="zelda-mini-btn" style="padding:1px 6px;font-size:10px;">🎯校准</button>
     </div>
   </div>
 
@@ -287,6 +295,18 @@
         <button id="eyecare-finish-btn" class="btn btn-primary">📊 结束并生成今日家长报告</button>
         <button id="eyecare-extend-btn" class="btn btn-ghost">家长延长 5 分钟</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Hyrule English Compendium Modal (Collectible Illustrated Word Album!) -->
+  <div id="compendium-modal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:640px;">
+      <button id="close-compendium-btn" class="modal-close">✕</button>
+      <h2 style="font-size:22px;font-weight:900;margin-bottom:6px;">📖 海拉鲁英语冒险图鉴 · Compendium</h2>
+      <p id="compendium-sub" style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+        点击任意词卡即可听慢速拼读；开宝箱、找呀哈哈、做料理或和 NPC 聊天都能点亮金色图鉴！
+      </p>
+      <div id="compendium-grid" class="compendium-grid"></div>
     </div>
   </div>
 

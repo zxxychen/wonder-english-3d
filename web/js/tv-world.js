@@ -138,6 +138,8 @@ export class WonderWorld3D {
     this.stamina = 1.0;
     this.gliding = false;
     this.lastStaminaUi = 1.0;
+    this.ridingHorse = false;
+    this.mountHorse = null;
     this.windmill = null;
     this.fountain = null;
     this.balloon = null;
@@ -160,7 +162,16 @@ export class WonderWorld3D {
     this.scene.add(this.fairy.group);
 
     this.playerState = { vy: 0, y: 0, facing: Math.PI, waveTimer: 0, celebrateTimer: 0, walkCycle: 0, squash: 1, blinkTimer: 3.0, stepDustCooldown: 0, isMoving: false };
-    this.motionInput = { leanX: 0, moveZ: 0, leftArmAngle: 0.15, rightArmAngle: 0.15, headYaw: 0, lastUpdate: 0 };
+    this.motionInput = {
+      leanX: 0,
+      moveZ: 0,
+      leftArmAngle: 0.15,
+      rightArmAngle: 0.15,
+      headYaw: 0,
+      isGliding: false,
+      isSprinting: false,
+      lastUpdate: 0,
+    };
     this.cameraRig = { yaw: 0, zoomMode: "normal", demoTarget: null, demoLookAt: null };
     this.raycaster = new THREE.Raycaster();
     this.pointerNdc = new THREE.Vector2();
@@ -222,6 +233,7 @@ export class WonderWorld3D {
         this.triggerJump();
       }
       if (e.code === "KeyE") this.triggerWave();
+      if (e.code === "KeyF") this.toggleHorseMount();
       if (e.code === "KeyQ") this.cameraRig.yaw -= 0.25;
       if (e.code === "KeyR") this.cameraRig.yaw += 0.25;
       if (e.code === "KeyT" && this.callbacks.onCycleTimeKey) this.callbacks.onCycleTimeKey();
@@ -407,20 +419,43 @@ export class WonderWorld3D {
     this.spawnConfetti(pt[0], this.playerState.y + 2.0, pt[1]);
   }
 
+  async toggleHorseMount() {
+    this.ridingHorse = !this.ridingHorse;
+    if (this.ridingHorse) {
+      this.gliding = false;
+      if (!this.mountHorse) {
+        const rig = await loadRiggedModel([ASSET_URLS.horse], { targetHeight: 1.92 });
+        if (rig) {
+          rig.group.position.set(0, 0, 0);
+          this.player.bodyGroup.add(rig.group);
+          this.mountHorse = rig;
+        }
+      }
+      if (this.mountHorse) this.mountHorse.group.visible = true;
+      if (this.player.glbRig) this.player.glbRig.group.position.y = 0.96;
+      this.spawnConfetti(this.player.root.position.x, this.playerState.y + 1.8, this.player.root.position.z);
+    } else {
+      if (this.mountHorse) this.mountHorse.group.visible = false;
+      if (this.player.glbRig) this.player.glbRig.group.position.y = 0;
+    }
+    if (this.callbacks.onHorseMountChange) this.callbacks.onHorseMountChange(this.ridingHorse);
+    return this.ridingHorse;
+  }
+
   startShrineFocus() {
     if (!this.sheikahShrine) return;
     const sx = this.sheikahShrine.x;
     const sy = this.sheikahShrine.y;
     const sz = this.sheikahShrine.z;
     const isSpace = this.currentUnit?.theme === "space";
-    const hx = sx - 1.4;
-    const hz = sz + 4.4;
+    const hx = sx - 1.2;
+    const hz = sz + 3.8;
     this.player.root.position.set(hx, 0, hz);
     this.playerState.y = Math.max(0, getTerrainHeight(hx, hz, isSpace));
     this.playerState.vy = 0;
     this.playerState.facing = Math.atan2(sx - hx, sz - hz);
-    this.cameraRig.demoTarget = new THREE.Vector3(sx - 4.2, sy + 4.2, sz + 8.6);
-    this.cameraRig.demoLookAt = new THREE.Vector3(sx, sy + 1.4, sz);
+    this.cameraRig.demoTarget = new THREE.Vector3(sx - 2.4, sy + 3.4, sz + 6.2);
+    this.cameraRig.demoLookAt = new THREE.Vector3(sx, sy + 1.75, sz);
   }
 
   unlockShrine() {
@@ -1378,10 +1413,32 @@ export class WonderWorld3D {
     if (typeof pose.leftArmAngle === "number") this.motionInput.leftArmAngle = pose.leftArmAngle;
     if (typeof pose.rightArmAngle === "number") this.motionInput.rightArmAngle = pose.rightArmAngle;
     if (typeof pose.headYaw === "number") this.motionInput.headYaw = pose.headYaw;
+    this.motionInput.isGliding = !!pose.isGliding;
+    this.motionInput.isSprinting = !!pose.isSprinting;
     this.motionInput.lastUpdate = performance.now();
+
     if (pose.isJumping) this.triggerJump();
-    if (pose.gesture === "wave") this.triggerWave();
+    if (pose.isGliding && !this.gliding && this.stamina > 0.14) {
+      // T-Pose Spread Arms launches Hero smoothly into Zelda Paraglider!
+      if (this.ridingHorse) this.toggleHorseMount();
+      this.playerState.vy = 6.2;
+      this.gliding = true;
+      if (this.callbacks.onParagliderOpen) this.callbacks.onParagliderOpen();
+    } else if (pose.isGliding === false && this.gliding && !this.keys.has("Space")) {
+      this.gliding = false;
+    }
+    if (pose.gesture === "wave" || pose.gesture === "squat") this.triggerWave();
     if (pose.gesture === "celebrate") this.triggerCelebrate();
+    if (pose.gesture === "glide") {
+      if (this.ridingHorse) this.toggleHorseMount();
+      this.playerState.vy = 7.4;
+      this.gliding = true;
+      if (this.callbacks.onParagliderOpen) this.callbacks.onParagliderOpen();
+    }
+    if (pose.gesture === "horse") this.toggleHorseMount();
+    if (pose.actionLabel && this.callbacks.onMotionAction) {
+      this.callbacks.onMotionAction(pose.actionLabel);
+    }
   }
 
   triggerJump() {
@@ -1524,8 +1581,10 @@ export class WonderWorld3D {
     const moveX = inputX * cosY + inputZ * sinY;
     const moveZ = -inputX * sinY + inputZ * cosY;
 
-    const sprinting = (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")) && this.stamina > 0.04;
-    const speed = this.gliding ? 8.6 : sprinting ? 11.4 : 7.2;
+    const sprinting =
+      (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") || (motionFresh && this.motionInput.isSprinting)) &&
+      this.stamina > 0.04;
+    const speed = this.ridingHorse ? 13.0 : this.gliding ? 8.6 : sprinting ? 11.4 : 7.2;
     const mag = Math.hypot(moveX, moveZ);
     const moving = mag > 0.05;
     if (moving && sprinting && !this.gliding) {
@@ -1599,10 +1658,13 @@ export class WonderWorld3D {
     if (this.playerState.waveTimer > 0) this.playerState.waveTimer -= dt;
     if (this.playerState.celebrateTimer > 0) this.playerState.celebrateTimer -= dt;
 
+    if (this.mountHorse && this.ridingHorse) {
+      this.mountHorse.anim.update(moving ? dt * 1.45 : dt * 0.2);
+    }
     if (this.player.glbRig) {
       this.player.glbRig.anim.update(dt);
       if (this.playerState.waveTimer <= 0 && this.playerState.celebrateTimer <= 0 && this.playerState.y <= groundY + 0.15) {
-        this.player.glbRig.anim.play(moving ? "run" : "idle");
+        this.player.glbRig.anim.play(this.ridingHorse ? "idle" : moving ? "run" : "idle");
       }
       // Real-time Phone Pose Upper-Body Bone Mirroring (raises Hero's arms & turns head live!)
       if (motionFresh && this.player.glbRig.bones) {

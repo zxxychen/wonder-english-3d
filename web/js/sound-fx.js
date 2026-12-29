@@ -150,6 +150,16 @@ class SoundFX {
   playParagliderOpen() {
     this._tone(360, 0, 0.18, "sine", 0.1, 640);
   }
+
+  playHorseGallop() {
+    this._tone(165, 0, 0.045, "triangle", 0.06, 110);
+    this._tone(130, 0.08, 0.045, "triangle", 0.05, 95);
+  }
+
+  playHorseMount() {
+    this._tone(392, 0, 0.1, "triangle", 0.12, 523.25);
+    this._tone(587.33, 0.09, 0.18, "triangle", 0.13);
+  }
 }
 
 export const sfx = new SoundFX();

@@ -46,6 +46,7 @@ async def run_phase2_verification():
         js_modules = [
             "/js/asset-loader.js",
             "/js/pedagogy.js",
+            "/js/pose-engine.js",
             "/js/textures.js",
             "/js/sound-fx.js",
             "/js/world-terrain.js",
