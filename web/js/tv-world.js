@@ -126,6 +126,10 @@ export class WonderWorld3D {
     this.confetti = [];
     this.joySprites = [];
     this.dustPuffs = [];
+    this.trickster = null;
+    this.tricksterEnabled = true;
+    this.tricksterBubble = null;
+    this.nearTrickster = false;
     this.windmill = null;
     this.fountain = null;
     this.balloon = null;
@@ -224,6 +228,14 @@ export class WonderWorld3D {
     this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
 
+    // 0. Check click on the North Clearing KayKit Trickster!
+    if (this.trickster && this.tricksterEnabled) {
+      if (this.raycaster.intersectObject(this.trickster.root, true).length > 0) {
+        if (this.callbacks.onClickTrickster) this.callbacks.onClickTrickster();
+        return;
+      }
+    }
+
     // 1. Check click on any NPC -> select, wave & greet!
     for (const npc of this.npcs) {
       const hits = this.raycaster.intersectObject(npc.root, true);
@@ -321,19 +333,262 @@ export class WonderWorld3D {
   }
 
   teleportToZone(zoneKey) {
+    const isSpace = this.currentUnit?.theme === "space";
     const spots = {
       village: [-2.8, 3.6],
       plaza: [10.4, -2.5],
       windmill: [-12.5, -9.5],
-      waterfall: [riverCenterX(-18.5) - 2.8, -18.5],
+      waterfall: isSpace ? [10.5, -11.5] : [-1.2, -13.8],
     };
     const pt = spots[zoneKey];
     if (!pt) return;
-    const ty = getTerrainHeight(pt[0], pt[1], this.currentUnit?.theme === "space");
+    const ty = getTerrainHeight(pt[0], pt[1], isSpace);
     this.player.root.position.set(pt[0], 0, pt[1]);
     this.playerState.y = Math.max(0, ty);
     this.playerState.vy = 0;
+    if (zoneKey === "waterfall") this.playerState.facing = Math.PI;
     this.spawnConfetti(pt[0], this.playerState.y + 2.0, pt[1]);
+  }
+
+  setTricksterEnabled(enabled) {
+    this.tricksterEnabled = !!enabled;
+    if (this.trickster) {
+      this.trickster.root.visible = this.tricksterEnabled;
+    }
+    if (!this.tricksterEnabled) {
+      this.endTricksterFocus();
+      this.clearTricksterBubble();
+      this.nearTrickster = false;
+    }
+  }
+
+  startTricksterFocus() {
+    if (!this.trickster) return;
+    const tx = this.trickster.root.position.x;
+    const ty = this.trickster.root.position.y;
+    const tz = this.trickster.root.position.z;
+    const isSpace = this.currentUnit?.theme === "space";
+    // Wide-open sunlit North Waterfall Arena (strictly north of z=-12 village archway, zero trees blocking!)
+    const hx = tx - 2.6;
+    const hz = tz + 2.8;
+    this.player.root.position.set(hx, 0, hz);
+    this.playerState.y = Math.max(0, getTerrainHeight(hx, hz, isSpace));
+    this.playerState.vy = 0;
+    this.playerState.facing = Math.atan2(tx - hx, tz - hz);
+    // Camera strictly at z=-13.4 (< -12 archway!), framing Hero (left), Bubble (center), FULL Skelly + Basket (right) & Waterfall!
+    this.cameraRig.demoTarget = new THREE.Vector3(tx - 4.4, ty + 3.15, tz + 5.1);
+    this.cameraRig.demoLookAt = new THREE.Vector3(tx - 0.5, ty + 0.45, tz + 0.6);
+  }
+
+  endTricksterFocus() {
+    this.cameraRig.demoTarget = null;
+    this.cameraRig.demoLookAt = null;
+  }
+
+  clearTricksterBubble() {
+    if (this.tricksterBubble) {
+      this.scene.remove(this.tricksterBubble.group);
+      this.tricksterBubble = null;
+    }
+  }
+
+  _createTricksterStatusSprite(mood, maxMood, word, icon, befriended = false) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 172;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = befriended ? "rgba(21, 128, 61, 0.92)" : "rgba(88, 28, 135, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 484, 144, 34);
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = befriended ? "#86efac" : "#fde047";
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (befriended) {
+      ctx.font = '900 40px "Nunito", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = "#fef08a";
+      ctx.fillText("🥰 好朋友！", 256, 62);
+      ctx.font = '800 32px "Nunito", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("✨ Thank you, friend!", 256, 118);
+    } else {
+      const smiles = "😊".repeat(Math.max(0, mood)) + "🫧".repeat(Math.max(0, maxMood - mood));
+      ctx.font = "900 34px sans-serif";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(smiles, 256, 56);
+      ctx.font = '900 44px "Nunito", "Microsoft YaHei", sans-serif';
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(`🫧 ${icon || "✨"} ${word}`, 256, 118);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true }));
+    sp.scale.set(2.8, 0.94, 1);
+    return sp;
+  }
+
+  updateTricksterStatus(mood, maxMood, word, icon, befriended = false) {
+    if (!this.trickster) return;
+    this.trickster.befriended = befriended;
+    if (this.trickster.statusSprite) this.trickster.root.remove(this.trickster.statusSprite);
+    const sp = this._createTricksterStatusSprite(mood, maxMood, word, icon, befriended);
+    sp.position.set(0, 3.3, 0);
+    this.trickster.root.add(sp);
+    this.trickster.statusSprite = sp;
+    if (this.trickster.ring) {
+      this.trickster.ring.material.color.setHex(befriended ? 0x4ade80 : 0xc084fc);
+    }
+    if (befriended && this.trickster.glbRig) {
+      this.trickster.glbRig.anim.play("cheer");
+    }
+  }
+
+  tossTricksterBubble(word, icon) {
+    if (!this.trickster) return;
+    this.clearTricksterBubble();
+    if (this.trickster.glbRig) this.trickster.glbRig.anim.play("throw", true);
+
+    const start = new THREE.Vector3(
+      this.trickster.root.position.x,
+      this.trickster.root.position.y + 1.6,
+      this.trickster.root.position.z + 0.5
+    );
+    const midHover = new THREE.Vector3(
+      this.trickster.root.position.x - 1.25,
+      this.trickster.root.position.y + 1.45,
+      this.trickster.root.position.z + 1.75
+    );
+
+    const g = new THREE.Group();
+    g.position.copy(start);
+    const shell = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 20, 16),
+      new THREE.MeshPhysicalMaterial({
+        color: 0x93c5fd,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.25,
+        roughness: 0.08,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.58,
+        clearcoat: 1.0,
+      })
+    );
+    const label = createTextSprite(`${icon || "✨"} ${word}`, "#ffffff", "#4c1d95", 46);
+    label.scale.set(1.75, 0.48, 1);
+    label.position.set(0, 0.95, 0);
+    const innerStar = createStarMesh(0xfef08a);
+    innerStar.scale.setScalar(0.58);
+    g.add(shell, innerStar, label);
+    this.scene.add(g);
+
+    this.tricksterBubble = {
+      group: g,
+      shell,
+      innerStar,
+      start,
+      hoverPos: midHover,
+      targetPos: start.clone(),
+      state: "floating_in", // floating_in -> hovering -> bouncing_back
+      progress: 0,
+      onImpact: null,
+      isFinal: false,
+    };
+  }
+
+  bounceBubbleToTrickster(isFinal = false, onImpact = null) {
+    if (!this.trickster) return;
+    this.triggerWave();
+    if (!this.tricksterBubble) {
+      this.tossTricksterBubble("star", "⭐");
+    }
+    const b = this.tricksterBubble;
+    b.state = "bouncing_back";
+    b.start = b.group.position.clone();
+    b.targetPos = new THREE.Vector3(
+      this.trickster.root.position.x,
+      this.trickster.root.position.y + 1.55,
+      this.trickster.root.position.z
+    );
+    b.progress = 0;
+    b.isFinal = isFinal;
+    b.onImpact = onImpact;
+    b.shell.material.color.setHex(0xfde047);
+    b.shell.material.emissive.setHex(0xf59e0b);
+    b.shell.material.emissiveIntensity = 0.55;
+  }
+
+  async _spawnNorthClearingTrickster(unit, loadId) {
+    const isSpace = unit.theme === "space";
+    const tx = isSpace ? 10.5 : 0.4;
+    const tz = isSpace ? -15.8 : -18.5;
+    const ty = Math.max(0, getTerrainHeight(tx, tz, isSpace));
+
+    const root = new THREE.Group();
+    root.position.set(tx, ty, tz);
+    root.rotation.y = -0.68; // Turn directly toward Hero & 3/4 waterfall cutscene camera!
+    root.visible = this.tricksterEnabled;
+
+    // Scenic Stone Clearing Ring & Glowing Stolen Golden Treasure Basket
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.75, 2.1, 32),
+      new THREE.MeshBasicMaterial({ color: 0xc084fc, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.08;
+    root.add(ring);
+
+    const basket = new THREE.Group();
+    basket.position.set(1.35, 0, 0.35);
+    addToonMesh(basket, new THREE.CylinderGeometry(0.48, 0.36, 0.45, 12), toonMat(0xb45309), { pos: [0, 0.24, 0] });
+    for (const [fx, fz, col] of [[-0.14, 0.08, 0xef4444], [0.15, 0.06, 0xfacc15], [0, -0.12, 0xf97316]]) {
+      addToonMesh(basket, new THREE.SphereGeometry(0.17, 10, 8), toonMat(col), { pos: [fx, 0.5, fz] });
+    }
+    const basketStar = createStarMesh(0xfacc15);
+    basketStar.scale.setScalar(0.5);
+    basketStar.position.set(0, 0.92, 0);
+    basket.add(basketStar);
+    root.add(basket);
+
+    const themeModelMap = {
+      market: ASSET_URLS.tricksterMinion,
+      zoo: ASSET_URLS.tricksterRogue,
+      space: ASSET_URLS.tricksterMage,
+      dino: ASSET_URLS.tricksterRogue,
+      home: ASSET_URLS.tricksterMinion,
+    };
+    const modelUrl = themeModelMap[unit.theme] || ASSET_URLS.tricksterMinion;
+    const rig = await loadRiggedModel([modelUrl, ASSET_URLS.tricksterMinion], {
+      targetHeight: 2.35,
+      initialAnim: "taunt",
+    });
+    if (loadId !== this.loadToken) return;
+
+    if (rig) {
+      root.add(rig.group);
+    }
+
+    const firstWord = (unit.targetWords || ["apple"])[0] || "apple";
+    const statusSprite = this._createTricksterStatusSprite(0, 3, firstWord, "✨", false);
+    statusSprite.position.set(0, 3.3, 0);
+    root.add(statusSprite);
+
+    this.worldGroup.add(root);
+    this.trickster = {
+      root,
+      ring,
+      basket,
+      basketStar,
+      glbRig: rig,
+      statusSprite,
+      befriended: false,
+      reactTimer: 0,
+    };
   }
 
   setNpcTalking(npcId, talking) {
@@ -414,6 +669,10 @@ export class WonderWorld3D {
       })),
       blocks: this.questionBlocks.filter((b) => !b.hit).map((b) => ({ x: b.group.position.x, z: b.group.position.z })),
       stars: this.stars.filter((s) => !s.collected).map((s) => ({ x: s.group.position.x, z: s.group.position.z })),
+      trickster:
+        this.trickster && this.tricksterEnabled
+          ? { x: this.trickster.root.position.x, z: this.trickster.root.position.z, befriended: this.trickster.befriended }
+          : null,
     };
   }
 
@@ -433,6 +692,9 @@ export class WonderWorld3D {
     this.fountain = null;
     this.balloon = null;
     this.currentZone = "";
+    this.trickster = null;
+    this.nearTrickster = false;
+    this.clearTricksterBubble();
     this.endDemoFocus();
 
     const isSpace = unit.theme === "space";
@@ -535,6 +797,9 @@ export class WonderWorld3D {
       this.worldGroup.add(npcObj.root);
       this._upgradeNpcToGlb(npcObj, npcData, myLoad);
     }
+
+    // 4b. Spawn the theme-matched KayKit Skeleton Trickster in the independent North Waterfall Clearing!
+    this._spawnNorthClearingTrickster(unit, myLoad);
 
     // 5. Mario "?" Blocks & Power Stars cleanly positioned around the scenic play area (NEVER blocking camera lens!)
     const words = (unit.targetWords || []).slice(0, 8);
@@ -644,8 +909,8 @@ export class WonderWorld3D {
       [20.5, -1.5, ASSET_URLS.envTreeBLarge, 5.7, 1.6],
       [19.5, -12.5, ASSET_URLS.envTreeALarge, 6.3, 2.4],
       [10.5, -18.5, ASSET_URLS.envTreeBLarge, 5.9, 0.9],
-      [-1.5, -19.5, ASSET_URLS.envTreeALarge, 6.2, 1.5],
-      [-11.0, -18.5, ASSET_URLS.envTreeBLarge, 5.6, 2.9],
+      [-9.5, -22.0, ASSET_URLS.envTreeALarge, 6.2, 1.5],
+      [-14.5, -18.5, ASSET_URLS.envTreeBLarge, 5.6, 2.9],
       [-13.5, 5.2, ASSET_URLS.envTreeSingleA, 4.6, 0.4],
       [16.2, 6.2, ASSET_URLS.envTreeSingleB, 4.8, 1.8],
       [15.5, -13.5, ASSET_URLS.envTreeSingleA, 4.5, 2.2],
@@ -1140,6 +1405,67 @@ export class WonderWorld3D {
     if (nearId !== this.nearestNpcId) {
       this.nearestNpcId = nearId;
       if (this.callbacks.onNearNpcChange) this.callbacks.onNearNpcChange(closest && nearId ? closest.data : null);
+    }
+
+    // 4b. Animate the North Clearing KayKit Trickster & Floating 3D Word Bubble!
+    if (this.trickster && this.tricksterEnabled) {
+      const tr = this.trickster;
+      tr.ring.rotation.z = t * 1.1;
+      tr.basketStar.rotation.y = t * 2.6;
+      if (tr.glbRig) {
+        tr.glbRig.anim.update(dt);
+        if (tr.reactTimer > 0) {
+          tr.reactTimer -= dt;
+          if (tr.reactTimer <= 0) {
+            tr.glbRig.anim.play(tr.befriended ? "cheer" : "idle");
+          }
+        }
+      }
+      const trDist = tr.root.position.distanceTo(this.player.root.position);
+      const isNear = trDist < 7.2;
+      if (isNear && !this.nearTrickster) {
+        this.nearTrickster = true;
+        if (this.callbacks.onApproachTrickster) this.callbacks.onApproachTrickster();
+      } else if (!isNear && this.nearTrickster && trDist > 9.2) {
+        this.nearTrickster = false;
+      }
+    }
+
+    if (this.tricksterBubble) {
+      const b = this.tricksterBubble;
+      b.innerStar.rotation.y += dt * 4;
+      if (b.state === "floating_in") {
+        b.progress = Math.min(1, b.progress + dt * 1.35);
+        b.group.position.lerpVectors(b.start, b.hoverPos, b.progress);
+        b.group.position.y += Math.sin(b.progress * Math.PI) * 0.9;
+        if (b.progress >= 1) b.state = "hovering";
+      } else if (b.state === "hovering") {
+        b.group.position.x = b.hoverPos.x + Math.sin(t * 2.2) * 0.55;
+        b.group.position.y = b.hoverPos.y + Math.sin(t * 3.4) * 0.22;
+      } else if (b.state === "bouncing_back") {
+        b.progress = Math.min(1, b.progress + dt * 2.5);
+        b.group.position.lerpVectors(b.start, b.targetPos, b.progress);
+        b.group.position.y += Math.sin(b.progress * Math.PI) * 1.35;
+        if (Math.random() < 0.65) {
+          this._spawnDust(b.group.position.x, b.group.position.y, b.group.position.z, 1);
+        }
+        if (b.progress >= 1) {
+          const onImpact = b.onImpact;
+          const isFinal = b.isFinal;
+          const hitPos = b.targetPos.clone();
+          this.clearTricksterBubble();
+          if (this.trickster) {
+            this.trickster.reactTimer = 1.1;
+            if (this.trickster.glbRig) {
+              this.trickster.glbRig.anim.play(isFinal ? "cheer" : "hit", !isFinal);
+            }
+            this.spawnConfetti(hitPos.x, hitPos.y + 0.6, hitPos.z);
+            this.spawnJoyParticles(hitPos.x, hitPos.y + 0.8, hitPos.z, isFinal ? "🥰" : "💖");
+            if (isFinal) this.triggerCelebrate();
+          }
+          if (onImpact) onImpact();
+        }
+      }
     }
 
     // 5. Collectibles & Particles

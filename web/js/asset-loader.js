@@ -24,6 +24,11 @@ export const ASSET_URLS = {
   npcRogue: "/models/kaykit_rogue.glb",
   npcBarbarian: "/models/kaykit_barbarian.glb",
 
+  // Local CC0 KayKit Trickster Skeletons (95 skeletal animations, 100% same Nintendo art style, zero weapons!)
+  tricksterMinion: "/models/kaykit_skeleton_minion.glb",
+  tricksterMage: "/models/kaykit_skeleton_mage.glb",
+  tricksterRogue: "/models/kaykit_skeleton_rogue.glb",
+
   // Local CC0 KayKit Medieval Hexagon Environment (single shared texture atlas)
   envHomeRed: "/models/kaykit_env/home_red.gltf",
   envTavernRed: "/models/kaykit_env/tavern_red.gltf",
@@ -92,6 +97,9 @@ const KNOWN_NATIVE_HEIGHT = {
   [ASSET_URLS.npcKnight]: 2.55,
   [ASSET_URLS.npcRogue]: 2.5,
   [ASSET_URLS.npcBarbarian]: 2.55,
+  [ASSET_URLS.tricksterMinion]: 2.55,
+  [ASSET_URLS.tricksterMage]: 2.65,
+  [ASSET_URLS.tricksterRogue]: 2.55,
   [ASSET_URLS.robotExpressive]: 4.7,
   [ASSET_URLS.fox]: 88.0,
   [ASSET_URLS.parrot]: 65.0,
@@ -308,6 +316,9 @@ function createAnimController(mixer, actions) {
       wave: [/^cheer$/i, /^interact$/i, /^wave$/i, /wave/i, /yes/i, /thumbsup/i],
       cheer: [/^cheer$/i, /^dance$/i, /thumbsup/i, /yes/i, /wave/i],
       talk: [/^interact$/i, /^use_item$/i, /^spellcast_raise$/i, /^yes$/i, /wave/i, /idle/i],
+      taunt: [/^taunt$/i, /^taunt_longer$/i, /taunt/i, /^interact$/i],
+      throw: [/^throw$/i, /^interact$/i, /^cheer$/i],
+      hit: [/^hit_a$/i, /^hit_b$/i, /hit/i, /^jump_full_short$/i],
     };
     const regs = patterns[semantic] || [new RegExp(semantic, "i")];
     for (const r of regs) {

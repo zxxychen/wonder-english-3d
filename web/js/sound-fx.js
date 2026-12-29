@@ -75,6 +75,36 @@ class SoundFX {
   playStep() {
     this._tone(140, 0, 0.04, "sine", 0.035, 90);
   }
+
+  playTricksterAlert() {
+    // Playful Zelda/Luigi's Mansion discovery cue
+    this._tone(392.0, 0, 0.12, "triangle", 0.12);
+    this._tone(466.16, 0.11, 0.12, "triangle", 0.12);
+    this._tone(587.33, 0.22, 0.24, "triangle", 0.14);
+  }
+
+  playBubbleToss() {
+    this._tone(320, 0, 0.14, "sine", 0.1, 680);
+  }
+
+  playBubbleBounce() {
+    this._tone(523.25, 0, 0.14, "sine", 0.13, 1174.66);
+    this._tone(783.99, 0.08, 0.16, "triangle", 0.13, 1318.5);
+  }
+
+  playFriendVictory() {
+    const seq = [
+      [523.25, 0.0, 0.11],
+      [659.25, 0.1, 0.11],
+      [783.99, 0.2, 0.11],
+      [1046.5, 0.3, 0.16],
+      [880.0, 0.46, 0.11],
+      [1046.5, 0.58, 0.42],
+    ];
+    for (const [f, off, dur] of seq) {
+      this._tone(f, off, dur, "triangle", 0.15);
+    }
+  }
 }
 
 export const sfx = new SoundFX();

@@ -20,6 +20,11 @@
   <div id="praise-toast" class="praise-toast">✨ 太棒啦！</div>
   <div id="zone-banner" class="zelda-zone-banner">🏡 西区阳光主题村落</div>
 
+  <!-- Story Climax Quest Invitation Pill (Appears naturally when story unlocks the North Clearing Trickster!) -->
+  <button id="quest-alert-pill" class="quest-alert-pill" style="display:none;">
+    ✨ 剧情高潮：北崖瀑布的调皮怪拿走了宝藏！点击前往用英语感化它 →
+  </button>
+
   <!-- Big Illustrated Picture Flashcard Popup (Direct Method for Pre-Readers Ages 3–12!) -->
   <div id="word-flashcard" class="word-flashcard" aria-live="polite">
     <div id="fc-icon" class="fc-icon">🍎</div>
@@ -62,7 +67,7 @@
       <button class="tp-chip zone-tp-btn" data-zone="village">村落</button>
       <button class="tp-chip zone-tp-btn" data-zone="plaza">喷泉</button>
       <button class="tp-chip zone-tp-btn" data-zone="windmill">风车</button>
-      <button class="tp-chip zone-tp-btn" data-zone="waterfall">瀑布</button>
+      <button class="tp-chip zone-tp-btn" data-zone="waterfall" title="前往北崖瀑布调皮怪营地">🧭北崖</button>
     </div>
   </aside>
 
@@ -77,6 +82,22 @@
 
   <!-- Sleek Zelda-Style Translucent Cinematic Dialogue Bar (Bottom Center) -->
   <section class="zelda-dialogue-bar">
+    <!-- Zero-Violence Trickster Befriending & Bubble-Bounce Strip (Only visible inside North Clearing Encounter!) -->
+    <div id="trickster-banner" class="zelda-trickster-strip">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong id="trickster-title" style="font-size:14px;color:#fde047;">🎭 调皮小骷髅 · 北崖营地</strong>
+          <span id="trickster-mood" style="font-size:13px;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,0.16);color:#fef9c3;font-weight:800;">😊 好感度 0/3</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="trickster-hint-btn" class="zelda-mini-btn">🐢 听关键词</button>
+          <button id="trickster-leave-btn" class="zelda-mini-btn">🏡 回村落</button>
+        </div>
+      </div>
+      <div id="trickster-prompt" style="font-size:14px;font-weight:800;color:#fef3c7;">🫧 接住单词泡泡！用英语说出来，让调皮怪开心变成好朋友~</div>
+      <div id="trickster-card-row" class="tpr-quiz-row" style="margin:4px 0 0;"></div>
+    </div>
+
     <!-- Listen & Shadow Practice Strip (Only visible during Demo / Shadowing) -->
     <div id="shadow-banner" class="zelda-shadow-strip">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -160,7 +181,8 @@
         <button id="cam-zoom-btn" class="btn btn-ghost btn-sm">🎥 远/近视角</button>
         <button id="sfx-toggle-btn" class="btn btn-ghost btn-sm">🔊 音效开</button>
         <button id="local-cam-btn" class="btn btn-ghost btn-sm">📷 本机体感</button>
-        <a href="/" class="btn btn-ghost btn-sm">🏠 返回首页</a>
+        <button id="toggle-trickster-btn" class="btn btn-ghost btn-sm" title="家长可按孩子年龄开关北崖调皮怪互动">🎭 调皮怪: 开</button>
+        <a href="/" class="btn btn-ghost btn-sm" style="grid-column:span 2;">🏠 返回首页</a>
       </div>
 
       <div style="margin-bottom:16px;">

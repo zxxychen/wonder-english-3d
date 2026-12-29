@@ -44,6 +44,18 @@ const state = {
   immersionOnlyEn: false,
   tprRoundIdx: 0,
   tprActive: false,
+  // North Clearing KayKit Trickster Encounter (Story Climax + Free Exploration + Zero-Violence Befriending!)
+  tricksterEnabled: true,
+  tricksterQuestUnlocked: false,
+  tricksterEncounter: {
+    active: false,
+    mood: 0,
+    maxMood: 3,
+    queue: [],
+    currentWord: "",
+    superCharged: false,
+    befriended: false,
+  },
 };
 
 const els = {
@@ -78,6 +90,15 @@ const els = {
   camZoomBtn: document.getElementById("cam-zoom-btn"),
   sfxToggleBtn: document.getElementById("sfx-toggle-btn"),
   zoneBanner: document.getElementById("zone-banner"),
+  questAlertPill: document.getElementById("quest-alert-pill"),
+  tricksterBanner: document.getElementById("trickster-banner"),
+  tricksterTitle: document.getElementById("trickster-title"),
+  tricksterMood: document.getElementById("trickster-mood"),
+  tricksterPrompt: document.getElementById("trickster-prompt"),
+  tricksterCardRow: document.getElementById("trickster-card-row"),
+  tricksterHintBtn: document.getElementById("trickster-hint-btn"),
+  tricksterLeaveBtn: document.getElementById("trickster-leave-btn"),
+  toggleTricksterBtn: document.getElementById("toggle-trickster-btn"),
   minimapCanvas: document.getElementById("minimap-canvas"),
   shadowBanner: document.getElementById("shadow-banner"),
   shadowTitle: document.getElementById("shadow-title"),
@@ -220,6 +241,211 @@ function startTprListenFindQuiz() {
     };
     els.tprQuizRow.appendChild(btn);
   }
+}
+
+/* ==================== NORTH CLEARING KAYKIT TRICKSTER ENCOUNTER ==================== */
+function getThemeTricksterProfile() {
+  const th = state.currentUnit?.theme || "market";
+  if (th === "zoo") {
+    return {
+      name: "调皮动物园小精灵",
+      enName: "Zoo Trickster",
+      intro: "Hehe! I am the Zoo Trickster! Catch the bubble and say the animal word to play with me!",
+      l2Tpl: (w) => `Look at the ${w}!`,
+      l3Tpl: (w) => `Look at the cute ${w}, let's be friends!`,
+      questAlert: "✨ 剧情解锁：北崖瀑布的调皮精灵拿走了动物徽章！点击前往用英语和它交朋友 →",
+    };
+  }
+  if (th === "space") {
+    return {
+      name: "星际调皮小法师",
+      enName: "Star Mage",
+      intro: "Beep boop! I am the Star Mage! Say the magic space word to bounce my star bubble!",
+      l2Tpl: (w) => `Magic ${w}, shine!`,
+      l3Tpl: (w) => `Please share the bright ${w} with our team!`,
+      questAlert: "✨ 剧情解锁：北侧陨石坑的星际小法师藏起了能量星！点击前往用英语解锁 →",
+    };
+  }
+  return {
+    name: "贪吃小骷髅·水果大盗",
+    enName: "Cheeky Skelly",
+    intro: "Hehe! I am hungry Skelly! Say the yummy English word to share with me!",
+    l2Tpl: (w) => `Here is an ${w}!`,
+    l3Tpl: (w) => `Here is a sweet ${w}, please be our friend!`,
+    questAlert: "✨ 剧情解锁：北崖瀑布的贪吃小骷髅抱走了水果篮！点击前往用英语感化它 →",
+  };
+}
+
+function checkUnlockStoryTricksterQuest() {
+  if (!state.tricksterEnabled || state.tricksterQuestUnlocked || state.tricksterEncounter.befriended) return;
+  if (state.masteredWords.size >= 2 || state.transcript.filter((t) => t.role === "child").length >= 2) {
+    state.tricksterQuestUnlocked = true;
+    const prof = getThemeTricksterProfile();
+    if (els.questAlertPill) {
+      els.questAlertPill.textContent = prof.questAlert;
+      els.questAlertPill.style.display = "block";
+    }
+    sfx.playTricksterAlert();
+    showPraise("🧭 新剧情解锁：北崖瀑布发现调皮小精灵的踪迹！");
+  }
+}
+
+function exitTricksterEncounter(returnToVillage = false) {
+  state.tricksterEncounter.active = false;
+  state.tricksterEncounter.superCharged = false;
+  els.tricksterBanner?.classList.remove("active");
+  world?.clearTricksterBubble();
+  world?.endTricksterFocus();
+  if (returnToVillage) {
+    world?.teleportToZone("village");
+    setChineseHint("回到阳光村落啦！可以继续和小伙伴聊天，或随时再去北崖找新朋友玩~");
+  }
+}
+
+function renderTricksterBubbleRound() {
+  const enc = state.tricksterEncounter;
+  if (!enc.active) return;
+  const prof = getThemeTricksterProfile();
+  const word = enc.queue[enc.mood] || enc.queue[0] || "apple";
+  enc.currentWord = word;
+  const card = lookupWordCard(word);
+
+  if (els.tricksterMood) {
+    els.tricksterMood.textContent = `😊 好感度 ${enc.mood}/${enc.maxMood}`;
+  }
+  const targetLine =
+    state.level === "L1"
+      ? `${word}!`
+      : state.level === "L2"
+        ? prof.l2Tpl(word)
+        : prof.l3Tpl(word);
+
+  if (els.tricksterPrompt) {
+    els.tricksterPrompt.textContent = `🫧 接住单词泡泡并念出来感化它：${card.icon} "${targetLine}"${enc.superCharged ? " ⚡体感跳跃双倍星光!" : ""}`;
+  }
+  setNpcEnglishLine(`Hehe! Catch the bubble and say "${word}"!`);
+  setChineseHint("🎤 点击麦克风大声说出英语，或点击下方图卡反弹单词泡泡！（跳起可触发体感蓄力⚡）");
+
+  world?.updateTricksterStatus(enc.mood, enc.maxMood, word, card.icon, false);
+  world?.tossTricksterBubble(word, card.icon);
+  sfx.playBubbleToss();
+
+  const pool = [...new Set((state.currentUnit?.targetWords || ["apple", "banana", "orange"]).filter(Boolean))];
+  const distractors = pool.filter((w) => w.toLowerCase() !== word.toLowerCase()).slice(0, 2);
+  const cards = [word, ...distractors].sort((a, b) => ((a.charCodeAt(0) + enc.mood * 7) % 11) - ((b.charCodeAt(0) + enc.mood * 7) % 11));
+
+  if (els.tricksterCardRow) {
+    els.tricksterCardRow.innerHTML = "";
+    for (const w of cards) {
+      const c = lookupWordCard(w);
+      const btn = document.createElement("button");
+      btn.className = "tpr-card-btn";
+      btn.innerHTML = `<span class="tpr-card-icon">${c.icon}</span><span class="tpr-card-word">🫧 ${w}</span>`;
+      btn.onclick = () => respondToTricksterBubble(w);
+      els.tricksterCardRow.appendChild(btn);
+    }
+  }
+  renderChoices([targetLine, `${word}, please!`]);
+}
+
+function enterTricksterEncounter() {
+  if (!state.tricksterEnabled || !state.currentUnit) return;
+  if (state.tricksterEncounter.active) return;
+
+  exitShadowMode();
+  if (els.tprQuizRow) els.tprQuizRow.style.display = "none";
+  if (els.questAlertPill) els.questAlertPill.style.display = "none";
+  state.tprActive = false;
+
+  const prof = getThemeTricksterProfile();
+  const words = [...new Set((state.currentUnit.targetWords || ["apple", "banana", "orange"]).filter(Boolean))];
+  const queue = words.slice(0, 3);
+  while (queue.length < 3) queue.push(words[queue.length % words.length] || "apple");
+
+  state.tricksterEncounter = {
+    active: true,
+    mood: 0,
+    maxMood: 3,
+    queue,
+    currentWord: queue[0],
+    superCharged: false,
+    befriended: false,
+  };
+
+  els.tricksterBanner?.classList.add("active");
+  if (els.tricksterTitle) els.tricksterTitle.textContent = `🎭 ${prof.name} · 北崖营地`;
+  world?.startTricksterFocus();
+  sfx.playTricksterAlert();
+  renderTricksterBubbleRound();
+  showPraise(`🎭 遇见了${prof.name}！用英语接住泡泡感化它吧~`);
+  speakEnglish(prof.intro, state.level === "L1" ? 0.78 : 0.88, 1.02);
+}
+
+function respondToTricksterBubble(spokenText) {
+  const enc = state.tricksterEncounter;
+  if (!enc.active || !enc.currentWord) return false;
+
+  const low = String(spokenText || "").toLowerCase().trim();
+  const target = enc.currentWord.toLowerCase();
+  const targetRoot = target.replace(/s$/, "");
+  const matched =
+    low.includes(target) ||
+    low.includes(targetRoot) ||
+    low.split(/\s+/).some((tok) => tok.replace(/[^a-z]/g, "").startsWith(targetRoot.slice(0, 4)));
+
+  if (!matched) {
+    sfx.playDemoChime();
+    showPraise(`差一点点！再听听泡泡上的魔法词「${enc.currentWord}」~`);
+    showWordFlashcard(enc.currentWord, true);
+    return true;
+  }
+
+  state.transcript.push({
+    role: "child",
+    speaker: state.currentChild?.childName || state.config?.childName || "孩子",
+    text: `[北崖泡泡互动] ${spokenText}`,
+    time: nowHHMM(),
+  });
+  state.masteredWords.add(target);
+  const bonus = enc.superCharged ? 3 : 2;
+  state.collectedStars += bonus;
+  enc.superCharged = false;
+  enc.mood += 1;
+  const isFinal = enc.mood >= enc.maxMood;
+
+  sfx.playBubbleBounce();
+  showWordFlashcard(enc.currentWord, false);
+  renderHud();
+
+  world?.bounceBubbleToTrickster(isFinal, () => {
+    if (isFinal) {
+      enc.befriended = true;
+      sfx.playFriendVictory();
+      state.collectedStars += 5;
+      state.missionsDone[1] = true;
+      state.missionsDone[2] = true;
+      renderHud();
+      world?.updateTricksterStatus(enc.maxMood, enc.maxMood, target, "🥰", true);
+      if (els.tricksterMood) els.tricksterMood.textContent = "🥰 成为好朋友啦！";
+      if (els.tricksterPrompt) els.tricksterPrompt.textContent = "🏆 调皮怪吃饱开心啦！归还了金色宝藏并奖励你 +5⭐！";
+      if (els.tricksterCardRow) els.tricksterCardRow.innerHTML = "";
+      setNpcEnglishLine("Yay! Thank you, friend! Here is your golden treasure back!");
+      setChineseHint("🎉 太棒啦！你用礼貌英语感化了调皮怪，获得 +5 颗友谊星星！");
+      showPraise("🥰 成功感化调皮怪成为好朋友 +5⭐！");
+      speakEnglish("Yay! Thank you, friend! Here is your golden treasure back!", 0.84, 1.14);
+      setTimeout(() => {
+        if (state.tricksterEncounter.befriended) {
+          exitTricksterEncounter(false);
+        }
+      }, 3600);
+    } else {
+      showPraise(`💖 泡泡反弹成功！调皮怪好感度 ${enc.mood}/${enc.maxMood} (+${bonus}⭐)`);
+      const nextW = enc.queue[enc.mood] || target;
+      speakEnglish(`Yummy ${target}! Haha! Now catch ${nextW}!`, 0.82, 1.08);
+      renderTricksterBubbleRound();
+    }
+  });
+  return true;
 }
 
 function speakEnglishAsync(text, rate = 0.82, pitch = 1.08, speakingNpcId = null) {
@@ -458,6 +684,19 @@ function renderMiniMapLoop() {
     ctx.stroke();
   }
 
+  // North Clearing Trickster Beacon on Zelda Mini-Map!
+  if (radar.trickster) {
+    const tx = toMap(radar.trickster.x);
+    const tz = toMap(radar.trickster.z);
+    ctx.fillStyle = radar.trickster.befriended ? "#4ade80" : "#c084fc";
+    ctx.beginPath();
+    ctx.arc(tx, tz, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
   // Player directional arrow
   const px = toMap(radar.player.x);
   const pz = toMap(radar.player.z);
@@ -518,6 +757,12 @@ async function sendChildTurn(text = "", gesture = "") {
   if (state.busy || !state.currentUnit || !state.currentNpc) return;
   const cleanText = (text || "").trim();
   if (!cleanText && !gesture) return;
+
+  // If currently in North Clearing Trickster Encounter, spoken English bounces the Word Bubble!
+  if (state.tricksterEncounter.active && cleanText) {
+    respondToTricksterBubble(cleanText);
+    return;
+  }
 
   // If child is currently in "Shadowing / Imitation" phase, grade their imitation word-by-word first!
   if (state.shadowMode && state.shadowData && cleanText) {
@@ -634,6 +879,7 @@ async function sendChildTurn(text = "", gesture = "") {
     if (data.praise) showPraise(data.praise);
     world.setNpcEmotion(state.currentNpc.id, data.emotion || "happy");
     renderHud();
+    checkUnlockStoryTricksterQuest();
 
     if (state.config?.voice?.autoSpeak !== false) {
       speakEnglish(data.reply, data.ttsRate || 0.82, data.ttsPitch || 1.08, state.currentNpc.id);
@@ -667,6 +913,10 @@ function loadUnit(unitId) {
   const unit = state.units.find((u) => u.id === unitId) || state.units[0];
   if (!unit) return;
   exitShadowMode();
+  exitTricksterEncounter(false);
+  state.tricksterQuestUnlocked = false;
+  state.tricksterEncounter.befriended = false;
+  if (els.questAlertPill) els.questAlertPill.style.display = "none";
   state.currentUnit = unit;
   state.masteredWords.clear();
   state.collectedStars = 0;
@@ -1040,7 +1290,25 @@ async function init() {
       clearTimeout(els.zoneBanner._t);
       els.zoneBanner._t = setTimeout(() => { els.zoneBanner.style.opacity = "0"; }, 2600);
     },
-    onJump: () => sfx.playJump(),
+    onJump: () => {
+      sfx.playJump();
+      if (state.tricksterEncounter.active && !state.tricksterEncounter.superCharged) {
+        state.tricksterEncounter.superCharged = true;
+        showPraise("⚡ 体感飞跃蓄力！说出泡泡单词反弹双倍星光！");
+        renderTricksterBubbleRound();
+      }
+    },
+    onApproachTrickster: () => {
+      if (state.tricksterEnabled && !state.tricksterEncounter.active && !state.tricksterEncounter.befriended) {
+        enterTricksterEncounter();
+      }
+    },
+    onClickTrickster: () => {
+      if (state.tricksterEnabled && !state.tricksterEncounter.befriended) {
+        if (!state.tricksterEncounter.active) enterTricksterEncounter();
+        else if (state.tricksterEncounter.currentWord) showWordFlashcard(state.tricksterEncounter.currentWord, true);
+      }
+    },
     onStep: () => sfx.playStep(),
     onCollectCoin: () => {
       state.collectedStars += 1;
@@ -1127,9 +1395,30 @@ async function init() {
   document.querySelectorAll(".zone-tp-btn").forEach((b) => {
     b.onclick = () => {
       sfx.playDemoChime();
-      world.teleportToZone(b.dataset.zone);
+      if (b.dataset.zone === "waterfall" && state.tricksterEnabled && !state.tricksterEncounter.befriended) {
+        enterTricksterEncounter();
+      } else {
+        if (state.tricksterEncounter.active) exitTricksterEncounter(false);
+        world.teleportToZone(b.dataset.zone);
+      }
     };
   });
+  if (els.questAlertPill) els.questAlertPill.onclick = () => enterTricksterEncounter();
+  if (els.tricksterHintBtn) {
+    els.tricksterHintBtn.onclick = () => {
+      if (state.tricksterEncounter.currentWord) showWordFlashcard(state.tricksterEncounter.currentWord, true);
+    };
+  }
+  if (els.tricksterLeaveBtn) els.tricksterLeaveBtn.onclick = () => exitTricksterEncounter(true);
+  if (els.toggleTricksterBtn) {
+    els.toggleTricksterBtn.onclick = () => {
+      state.tricksterEnabled = !state.tricksterEnabled;
+      els.toggleTricksterBtn.textContent = state.tricksterEnabled ? "🎭 调皮怪: 开" : "🎭 调皮怪: 关";
+      world?.setTricksterEnabled(state.tricksterEnabled);
+      if (!state.tricksterEnabled && els.questAlertPill) els.questAlertPill.style.display = "none";
+      showPraise(state.tricksterEnabled ? "已开启北崖调皮怪互动挑战！" : "已关闭调皮怪，保持纯和平村落模式~");
+    };
+  }
   els.camZoomBtn.onclick = () => {
     const mode = world.toggleCameraZoom();
     els.camZoomBtn.textContent = mode === "wide" ? "🎥 远景俯瞰" : "🎥 近景跟拍";

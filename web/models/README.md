@@ -2,12 +2,15 @@
 
 This directory hosts **100% locally bundled, zero-latency CC0 & MIT 3D models** served directly by `server/app.py`:
 
-## 1. KayKit Character Pack: Adventurers (CC0 — 76 Skeletal Animations Each)
+## 1. KayKit Character Pack: Adventurers & Skeletons (CC0 — 76–95 Skeletal Animations Each)
 - `kaykit_rogue_hooded.glb` — Hooded Zelda-style Child Hero Avatar
 - `kaykit_barbarian.glb` — Village Market Host / Chef Coco (weapons & horns auto-stripped, Chef Toque attached)
 - `kaykit_mage.glb` — Storybook Mage Peer / Momo Bunny
 - `kaykit_rogue.glb` — Friendly Village Neighbor / Baker Pip
 - `kaykit_knight.glb` — Friendly Storybook Knight Explorer
+- `kaykit_skeleton_minion.glb` — Cheeky Fruit-Thief Skelly (Market/Home North Clearing Trickster, 95 animations, zero weapons)
+- `kaykit_skeleton_rogue.glb` — Mischievous Zoo/Dino Trickster (95 animations, zero weapons)
+- `kaykit_skeleton_mage.glb` — Silly Space Star Mage Trickster (95 animations, zero weapons)
 
 ## 2. KayKit Medieval Hexagon Environment (`web/models/kaykit_env/`, CC0)
 - Buildings: `home_red.gltf`, `tavern_red.gltf`, `market_red.gltf`, `market_blue.gltf`, `windmill_red.gltf`, `well_red.gltf`
