@@ -359,7 +359,10 @@ function populateSettings() {
     const eyeEl = document.getElementById("cfg-eyecare");
     if (eyeEl) eyeEl.value = curChild.eyeCareMinutes || 15;
     const rateEl = document.getElementById("cfg-tts-rate");
-    if (rateEl) rateEl.value = String(curChild.ttsRate || 1.0);
+    if (rateEl) {
+      const rVal = Number(curChild.ttsRate || 1.0);
+      rateEl.value = rVal <= 0.9 ? "0.82" : rVal >= 1.1 ? "1.15" : "1.0";
+    }
     const trickEl = document.getElementById("cfg-trickster-enabled");
     if (trickEl) trickEl.checked = curChild.tricksterEnabled !== false;
     const immEl = document.getElementById("cfg-immersion-en");
@@ -433,6 +436,14 @@ window.deleteSession = async (sessId) => {
 };
 
 const ORT_TEMPLATES = {
+  ort_s1: {
+    theme: "home",
+    book: "牛津阅读树 ORT Stage 1: Floppy! At Home",
+    words: "mum, dad, kipper, floppy, look, come, play, dog",
+    sents: "Look at Floppy!\nCome here, Floppy!\nGood dog, Floppy!",
+    interests: "刚起步学牛津树 Stage 1，喜欢小狗 Floppy 和温馨家庭场景",
+    weak: "建立高频词 look / come / play 开口自信，单句不超过4个词",
+  },
   ort_magic_key: {
     theme: "castle",
     book: "牛津阅读树 ORT Stage 2: The Magic Key",
@@ -443,7 +454,7 @@ const ORT_TEMPLATES = {
   },
   ort_school: {
     theme: "school",
-    book: "牛津阅读树 ORT Stage 1+: At School",
+    book: "牛津阅读树 ORT Stage 3: Kipper's Sunshine School",
     words: "school, book, pencil, desk, read, write, teacher, friend",
     sents: "Good morning, Mrs. May!\nI have a red pencil and a book.\nLet's read a story!",
     interests: "喜欢 Mrs. May 老师的课堂和操场滑梯",
@@ -451,19 +462,27 @@ const ORT_TEMPLATES = {
   },
   ort_ocean: {
     theme: "ocean",
-    book: "牛津阅读树 ORT Stage 3: Under the Sea",
-    words: "fish, whale, crab, shell, swim, ocean, bubble, blue",
-    sents: "Look at the blue ocean!\nThe little fish can swim fast.\nI see a big shell!",
+    book: "牛津阅读树 ORT Stage 4: Under the Sea",
+    words: "ocean, whale, fish, shell, swim, deep, pearl, treasure",
+    sents: "Look at the deep blue ocean!\nThe little fish can swim fast.\nI see a shiny pearl inside the shell!",
     interests: "喜欢海底珊瑚王国、大鲸鱼、珍珠贝壳和彩色小鱼",
-    weak: "练习 can swim / I see a ... 描述句型",
+    weak: "练习 can swim / I see a ... 形容词描述句型",
   },
-  ort_floppy: {
-    theme: "park",
-    book: "牛津阅读树 ORT Stage 2: Floppy's Adventure",
-    words: "dog, floppy, run, jump, happy, park, ball, friend",
-    sents: "Run fast, Floppy!\nFloppy can jump high!\nYou are a good dog!",
-    interests: "超级喜欢在草地上带着小狗 Floppy 跑步和寻宝",
-    weak: "加强动作动词 run / jump / play 的自然输出",
+  ort_s5_dino: {
+    theme: "dino",
+    book: "牛津阅读树 ORT Stage 5: Dino Valley Rescue",
+    words: "dinosaur, volcano, egg, giant, footprints, fossil, hide, rescue",
+    sents: "Look at those giant dinosaur footprints!\nLet's rescue the baby egg near the volcano!",
+    interests: "喜欢恐龙化石、巨型脚印和火山口恐龙蛋救援故事",
+    weak: "练习多音节词汇拼读和情景救援表达",
+  },
+  ort_s6_space: {
+    theme: "space",
+    book: "牛津阅读树 ORT Stage 6: Gran's Space Rocket Quest",
+    words: "rocket, planet, star, astronaut, launch, gravity, explore, mission",
+    sents: "Gran is ready to launch the space rocket!\nIn space, low gravity lets us float like stars!",
+    interests: "喜欢牛津树酷奶奶 Gran 的太空火箭和星球探索任务",
+    weak: "鼓励使用 because / why 展开完整长句推理表达",
   },
 };
 
@@ -607,6 +626,50 @@ document.getElementById("test-llm-btn").onclick = async () => {
   msgEl.textContent = res.message || "";
   msgEl.style.color = res.ok ? "var(--success)" : "var(--danger)";
 };
+
+document.getElementById("run-llm-voice-diag-btn")?.addEventListener("click", async () => {
+  const out = document.getElementById("llm-voice-diag-result");
+  if (!out) return;
+  out.innerHTML = "⏳ 正在联调：大模型推理 → 4层牛津树防发散审计 → Edge Neural 语音合成...";
+  try {
+    const res = await fetch("/api/debug/llm-voice-test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        baseUrl: document.getElementById("cfg-base-url").value.trim(),
+        model: document.getElementById("cfg-model").value.trim(),
+        apiKey: document.getElementById("cfg-api-key").value.trim(),
+        enabled: document.getElementById("cfg-llm-enabled").checked,
+        unitId: document.getElementById("diag-ort-unit")?.value || "unit-ort-magic-key",
+        testText: document.getElementById("diag-test-text")?.value.trim() || "Look! The magic key is glowing!",
+      }),
+    }).then((r) => r.json());
+    const a = res.audit || {};
+    const engBadge = res.engine === "llm" ? '<span class="pill green">真实大模型 API</span>' : '<span class="pill amber">内置分级兜底引擎</span>';
+    const driftBadge = a.driftRepaired
+      ? '<span class="pill amber">🛡️ 防发散护栏已自动拉回主线</span>'
+      : a.onTopic !== false
+        ? '<span class="pill green">🔒 防发散主线锁定通过</span>'
+        : '<span class="pill">⚠️ 监测中</span>';
+    out.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+        ${engBadge} ${driftBadge}
+        <span class="pill">⏱️ 对话 ${res.llmLatencyMs}ms</span>
+        <span class="pill">🎙️ 语音 ${res.ttsLatencyMs}ms (${res.audioBytes || 0}B)</span>
+      </div>
+      <div><strong>${res.npcName} (ORT Stage ${res.ortStage || "-"} · ${res.level}):</strong> "${res.reply}"</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">
+        审计：${a.sentenceCount || 1}句 / 最长 ${a.maxWordsInSentence ?? a.maxWordsObserved ?? 0}词（上限 ${a.maxWordsAllowed || 6}）· 锚点词命中：${(a.anchorHits || []).join(", ") || "主线安全"}
+        ${res.note ? `<br/>提示：${res.note}` : ""}
+      </div>`;
+    if (res.audioBase64) {
+      const audio = new Audio(`data:audio/mpeg;base64,${res.audioBase64}`);
+      audio.play().catch(() => {});
+    }
+  } catch (err) {
+    out.innerHTML = `<span style="color:var(--danger);">联调失败：${err.message}</span>`;
+  }
+});
 
 document.querySelectorAll(".preset-btn").forEach((btn) => {
   btn.onclick = () => {

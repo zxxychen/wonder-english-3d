@@ -23,6 +23,7 @@ from server.llm_engine import (
     generate_parent_report,
     generate_scene_draft_from_request,
     test_llm_connection,
+    transcribe_child_audio,
 )
 from server.storage import Storage
 from server.tts_engine import HAS_EDGE_TTS, synthesize_speech_mp3
@@ -351,6 +352,84 @@ class WonderEnglishServer:
                 cfg["apiKey"] = data["apiKey"]
             res = await test_llm_connection(cfg)
             return self._json_resp(res)
+
+        if path == "/api/stt" and method == "POST":
+            data = json.loads(body.decode("utf-8") or "{}")
+            cfg = self.storage.get_config()["llm"].copy()
+            b64 = str(data.get("audioBase64") or "")
+            raw_audio = base64.b64decode(b64) if b64 else b""
+            res = await transcribe_child_audio(
+                cfg,
+                raw_audio,
+                filename=str(data.get("filename") or "speech.webm"),
+                mime_type=str(data.get("mimeType") or "audio/webm"),
+            )
+            return self._json_resp(res)
+
+        if path == "/api/debug/llm-voice-test" and method == "POST":
+            data = json.loads(body.decode("utf-8") or "{}")
+            cfg = self.storage.get_config()["llm"].copy()
+            if data.get("baseUrl"):
+                cfg["baseUrl"] = str(data["baseUrl"]).strip()
+            if data.get("model"):
+                cfg["model"] = str(data["model"]).strip()
+            if data.get("apiKey"):
+                cfg["apiKey"] = str(data["apiKey"]).strip()
+            if "enabled" in data:
+                cfg["enabled"] = bool(data["enabled"])
+            elif cfg.get("apiKey") or any(h in str(cfg.get("baseUrl", "")) for h in ("localhost", "127.0.0.1")):
+                cfg["enabled"] = True
+
+            unit_id = str(data.get("unitId") or "unit-ort-magic-key")
+            unit = self.storage.get_textbook(unit_id) or self.storage.list_textbooks()[0]
+            npc = unit["npcs"][0]
+            level = str(data.get("level") or unit.get("recommendedLevel") or "L1")
+            test_text = str(data.get("testText") or "Look! The magic key is glowing!")
+
+            t0 = time.perf_counter()
+            chat_res = await chat_with_npc(
+                unit=unit,
+                npc=npc,
+                level=level,
+                history=[],
+                child_text=test_text,
+                gesture="",
+                child_name="Oliver",
+                llm_config=cfg,
+            )
+            llm_ms = round((time.perf_counter() - t0) * 1000)
+
+            t1 = time.perf_counter()
+            mp3_bytes = await synthesize_speech_mp3(
+                text=chat_res.get("reply", ""),
+                cache_dir=self.data_dir / "tts_cache",
+                role=str(data.get("voiceRole") or npc.get("species") or "bunny"),
+                rate=float(chat_res.get("ttsRate") or 0.85),
+            )
+            tts_ms = round((time.perf_counter() - t1) * 1000)
+
+            return self._json_resp(
+                {
+                    "ok": True,
+                    "unitTitle": unit.get("title"),
+                    "ortStage": unit.get("ortStage"),
+                    "npcName": npc.get("name"),
+                    "level": level,
+                    "testText": test_text,
+                    "engine": chat_res.get("engine"),
+                    "reply": chat_res.get("reply"),
+                    "chineseHint": chat_res.get("chineseHint"),
+                    "matchedWords": chat_res.get("matchedWords", []),
+                    "storyProgress": chat_res.get("storyProgress", {}),
+                    "audit": chat_res.get("audit", {}),
+                    "note": chat_res.get("note", ""),
+                    "llmLatencyMs": llm_ms,
+                    "ttsLatencyMs": tts_ms,
+                    "ttsEnabled": bool(mp3_bytes),
+                    "audioBytes": len(mp3_bytes or b""),
+                    "audioBase64": base64.b64encode(mp3_bytes).decode("ascii") if mp3_bytes else "",
+                }
+            )
 
         if path == "/api/children":
             if method == "GET":

@@ -45,11 +45,13 @@
             <div class="form-group" style="background:#f5f3ff;padding:10px 12px;border-radius:12px;border:1px solid #ddd6fe;">
               <label style="color:#5b21b6;">📚 一键套用「牛津阅读树 ORT」定制试跑模板（选填）</label>
               <select class="form-control" id="ort-template-select">
-                <option value="">-- 手动填写或点选牛津树经典绘本一键填充 --</option>
+                <option value="">-- 手动填写或点选牛津树 Stage 1–6 绘本一键填充 --</option>
+                <option value="ort_s1">🏡 牛津树 Stage 1: Floppy! At Home (启蒙高频词)</option>
                 <option value="ort_magic_key">🗝️ 牛津树 Stage 2: The Magic Key (魔法钥匙城堡)</option>
-                <option value="ort_school">🏫 牛津树 Stage 1+: At School (阳光校园课堂)</option>
-                <option value="ort_ocean">🐠 牛津树 Stage 3: Under the Sea (珊瑚海底王国)</option>
-                <option value="ort_floppy">🐶 牛津树 Stage 2: Floppy's Adventure (海拉鲁草坪探险)</option>
+                <option value="ort_school">🏫 牛津树 Stage 3: At School (阳光校园课堂)</option>
+                <option value="ort_ocean">🐠 牛津树 Stage 4: Under the Sea (珊瑚海底王国)</option>
+                <option value="ort_s5_dino">🦕 牛津树 Stage 5: Dino Valley Rescue (恐龙火山救援)</option>
+                <option value="ort_s6_space">🚀 牛津树 Stage 6: Gran's Space Quest (酷奶奶星际任务)</option>
               </select>
             </div>
             <div class="grid-2" style="gap:10px;">
@@ -299,6 +301,27 @@
             <button id="test-llm-btn" class="btn btn-ghost">🔌 测试连通性</button>
           </div>
           <div id="llm-test-msg" style="margin-top:12px;font-size:13px;font-weight:700;"></div>
+
+          <hr style="border:none;border-top:1px dashed #cbd5e1;margin:18px 0 14px;" />
+          <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:16px;padding:14px;">
+            <h4 style="margin:0 0 8px;font-size:15px;">🔬 真实大模型 + 牛津树防发散 + 语音全链路联调台</h4>
+            <p style="font-size:12px;color:var(--text-muted);margin:0 0 10px;">
+              一键实测：孩子口语输入 → 真实大模型（或内置兜底）→ 4层牛津树防发散护栏审计 → 微软 Edge Neural 卡通配音合成并播放！
+            </p>
+            <div class="grid-2" style="gap:8px;margin-bottom:8px;">
+              <select class="form-control" id="diag-ort-unit" style="padding:7px 10px;font-size:13px;">
+                <option value="unit-ort-s1-floppy">ORT Stage 1: Floppy! At Home (L1)</option>
+                <option value="unit-ort-magic-key" selected>ORT Stage 2: Magic Key Castle (L1)</option>
+                <option value="unit-ort-school">ORT Stage 3: Sunshine School (L2)</option>
+                <option value="unit-ocean-kingdom">ORT Stage 4: Under the Sea (L2)</option>
+                <option value="unit-ort-s5-dino">ORT Stage 5: Dino Valley Rescue (L2)</option>
+                <option value="unit-ort-s6-space">ORT Stage 6: Gran's Space Quest (L3)</option>
+              </select>
+              <input class="form-control" id="diag-test-text" value="Look! The magic key is glowing!" placeholder="输入模拟孩子英语（也可输入跑题话术测试防发散）" style="padding:7px 10px;font-size:13px;" />
+            </div>
+            <button type="button" id="run-llm-voice-diag-btn" class="btn btn-accent btn-sm" style="width:100%;">🚀 一键运行大模型 + 防发散 + 拟真语音联调</button>
+            <div id="llm-voice-diag-result" style="margin-top:10px;font-size:13px;line-height:1.6;"></div>
+          </div>
         </div>
       </div>
     </section>

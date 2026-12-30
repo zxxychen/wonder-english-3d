@@ -41,6 +41,7 @@ const state = {
   localStream: null,
   recognition: null,
   listening: false,
+  handsFreeVoice: false,
   // Peer Demo & Shadowing state
   demoPlaying: false,
   demoRoundIdx: 0,
@@ -178,6 +179,7 @@ const els = {
   chatInput: document.getElementById("chat-input"),
   sendBtn: document.getElementById("send-btn"),
   micBtn: document.getElementById("mic-btn"),
+  handsFreeVoiceBtn: document.getElementById("handsfree-voice-btn"),
   speakAgainBtn: document.getElementById("speak-again-btn"),
   praiseToast: document.getElementById("praise-toast"),
   qrModal: document.getElementById("qr-modal"),
@@ -1419,11 +1421,12 @@ async function sendChildTurn(text = "", gesture = "") {
     world.showNpcSpeechBubble(state.currentNpc.id, state.currentNpc.name, data.reply, false);
 
     if (data.storyProgress && els.storyBadge) {
+      const stagePrefix = data.storyProgress.ortStage ? `ORT S${data.storyProgress.ortStage} · ` : "";
       els.storyBadge.textContent = data.storyProgress.completed
-        ? "🏆 剧情 3/3"
+        ? `🏆 ${stagePrefix}剧情 3/3`
         : data.storyProgress.beat === 2
-          ? "✨ 剧情 2/3"
-          : "🌱 剧情 1/3";
+          ? `✨ ${stagePrefix}剧情 2/3`
+          : `🌱 ${stagePrefix}剧情 1/3`;
       els.storyBadge.title = data.storyProgress.label || "";
       if (data.storyProgress.completed) {
         world.triggerCelebrate();
@@ -1432,8 +1435,9 @@ async function sendChildTurn(text = "", gesture = "") {
     }
 
     const audit = data.audit || {};
-    const engLabel = data.engine === "llm" ? "大模型API" : data.engine === "safety-guard" ? "安全护栏" : "内置分级引擎";
-    els.auditBadge.textContent = `${state.level}受控 · ${audit.sentenceCount || 1}句/≤${audit.maxWordsAllowed || 6}词 · ${engLabel}`;
+    const guardTag = audit.strictPlotGuard ? (audit.driftRepaired ? "🔒防发散已纠偏·" : "🔒防发散·") : "";
+    const engShort = data.engine === "llm" ? "LLM" : data.engine === "safety-guard" ? "安全" : "内置";
+    els.auditBadge.textContent = `${guardTag}${state.level}·${audit.sentenceCount || 1}句/≤${audit.maxWordsAllowed || 6}词·${engShort}`;
 
     state.transcript.push({
       role: "npc",
@@ -1469,9 +1473,15 @@ async function sendChildTurn(text = "", gesture = "") {
     checkUnlockStoryTricksterQuest();
 
     if (state.config?.voice?.autoSpeak !== false) {
-      speakEnglish(data.reply, data.ttsRate || 0.82, data.ttsPitch || 1.08, state.currentNpc.id);
+      await speakEnglishAsync(data.reply, data.ttsRate || 0.82, data.ttsPitch || 1.08, state.currentNpc.id);
     }
     syncStateToMobile(data.reply, data.choices);
+    // Hands-free living-room continuous English voice mode: auto-open mic right after NPC finishes speaking!
+    if (state.handsFreeVoice && !state.listening && !state.demoPlaying) {
+      setTimeout(() => {
+        if (state.handsFreeVoice && !state.listening && !state.busy) toggleTvMic();
+      }, 320);
+    }
   } catch (err) {
     els.npcHintCn.textContent = "网络开小差了，再试一次吧~";
   } finally {
@@ -2239,6 +2249,15 @@ async function init() {
     }
   });
   els.micBtn.onclick = toggleTvMic;
+  if (els.handsFreeVoiceBtn) {
+    els.handsFreeVoiceBtn.onclick = () => {
+      state.handsFreeVoice = !state.handsFreeVoice;
+      els.handsFreeVoiceBtn.textContent = state.handsFreeVoice ? "🔁 连续语音: 开" : "🔁 连续语音: 关";
+      els.handsFreeVoiceBtn.style.background = state.handsFreeVoice ? "rgba(34,197,94,0.45)" : "rgba(255,255,255,0.12)";
+      showPraise(state.handsFreeVoice ? "🎙️ 已开启客厅连续语音！NPC 说完自动听你说话~" : "已关闭连续语音模式");
+      if (state.handsFreeVoice && !state.listening && !state.busy) toggleTvMic();
+    };
+  }
   els.speakAgainBtn.onclick = () => speakEnglish(lastSpokenText || els.npcReplyEn.textContent, lastTtsRate);
   els.openQrBtn.onclick = () => els.qrModal.classList.add("open");
   els.closeQrBtn.onclick = () => els.qrModal.classList.remove("open");

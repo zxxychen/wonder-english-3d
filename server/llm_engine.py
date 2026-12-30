@@ -96,6 +96,12 @@ CHILD_ASR_PHONETIC_MAP: Dict[str, List[str]] = {
     "bubble": ["babble", "buble"],
     "teacher": ["ticher", "teach her"],
     "pencil": ["pen sill", "pensil"],
+    "footprints": ["foot print", "foot prince", "food prints"],
+    "fossil": ["fo sil", "faw sil", "faucet"],
+    "astronaut": ["astro not", "astro nut", "as tro naught"],
+    "gravity": ["grab it", "grav ity"],
+    "treasure": ["trea sure", "tray sure"],
+    "rescue": ["rest you", "res queue"],
     "please": ["pleas", "police", "peas"],
     "thank you": ["tank you", "sank you", "thanks"],
 }
@@ -133,6 +139,61 @@ def match_target_words(text: str, target_words: List[str]) -> List[str]:
 BLOCKED_CHILD_SAFETY_TERMS = (
     "kill", "murder", "blood", "gun", "weapon", "suicide", "hate you", "stupid", "idiot", "hell", "damn", "sex", "drug"
 )
+
+
+OFF_TOPIC_DRIFT_TERMS = (
+    "as an ai",
+    "language model",
+    "stock market",
+    "bitcoin",
+    "politics",
+    "programming",
+    "python code",
+    "javascript",
+    "equation",
+    "calculus",
+    "university",
+    "salary",
+    "investment",
+)
+
+
+def evaluate_plot_drift(
+    reply_text: str,
+    unit: Dict[str, Any],
+    current_beat: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Layer 3 Anti-Drift Verifier: ensures NPC stays anchored inside the ORT Stage story beat."""
+    low = (reply_text or "").lower()
+    if any(term in low for term in OFF_TOPIC_DRIFT_TERMS):
+        return {"onTopic": False, "reason": "off_topic_jargon", "anchorHits": []}
+
+    anchor_pool = set()
+    for w in unit.get("targetWords") or []:
+        anchor_pool.add(str(w).strip().lower())
+    if current_beat:
+        for w in current_beat.get("anchorWords") or []:
+            anchor_pool.add(str(w).strip().lower())
+    for n in unit.get("npcs") or []:
+        for tok in str(n.get("name", "")).lower().split():
+            if len(tok) >= 3:
+                anchor_pool.add(tok)
+    if unit.get("ortStage"):
+        anchor_pool.update({"floppy", "magic", "key", "adventure", "story"})
+
+    hits = []
+    for kw in anchor_pool:
+        if not kw:
+            continue
+        stem = kw[:-1] if kw.endswith("s") and len(kw) > 3 else kw
+        if re.search(rf"\b{re.escape(stem)}[a-z]*\b", low):
+            hits.append(kw)
+
+    return {
+        "onTopic": len(hits) > 0,
+        "reason": "ok" if hits else "missing_story_anchor",
+        "anchorHits": sorted(hits)[:6],
+    }
 
 
 def is_child_safe_text(text: str) -> bool:
@@ -695,7 +756,8 @@ async def chat_with_npc(
     remaining = [w for w in target_words if w not in practiced]
     child_turns = sum(1 for h in history if h.get("role") == "child") + (1 if child_text.strip() else 0)
 
-    # 3-Beat Nintendo Story Quest Arc inside every textbook world!
+    # 3-Beat Nintendo / Oxford Reading Tree Story Quest State Machine!
+    beats = unit.get("storyBeats") or []
     if len(practiced) >= 2 and child_turns >= 3:
         story_beat = 3
         story_label = "🏆 剧情 3/3 · 冒险大胜利"
@@ -706,10 +768,22 @@ async def chat_with_npc(
         story_beat = 1
         story_label = "🌱 剧情 1/3 · 初遇打招呼"
 
+    current_beat = next((b for b in beats if int(b.get("beat", 0)) == story_beat), None)
+    if current_beat and current_beat.get("title"):
+        story_label = current_beat["title"]
+
+    strict_plot = bool(unit.get("strictPlotGuard") or unit.get("ortStage"))
+    ort_stage = unit.get("ortStage")
+
     story_progress = {
         "beat": story_beat,
         "total": 3,
         "label": story_label,
+        "goalCn": current_beat.get("goalCn", "") if current_beat else "",
+        "modelLine": current_beat.get("modelLine", "") if current_beat else "",
+        "ortStage": ort_stage,
+        "phonicsFocus": unit.get("phonicsFocus", ""),
+        "strictPlotGuard": strict_plot,
         "completed": story_beat == 3,
         "practicedCount": len(practiced),
         "targetCount": len(target_words),
@@ -757,31 +831,49 @@ async def chat_with_npc(
     error_note = ""
 
     if use_llm:
+        allowed_chars = ", ".join(n.get("name", "") for n in (unit.get("npcs") or []) if n.get("name"))
+        beat_block = ""
+        if current_beat:
+            beat_block = (
+                f"ACTIVE STORY BEAT ({story_beat}/3): {current_beat.get('title', '')}\n"
+                f"BEAT GOAL: {current_beat.get('goalEn', '')}\n"
+                f"MANDATORY ANCHOR WORDS (use at least 1 in your reply!): {', '.join(current_beat.get('anchorWords') or target_words[:4])}\n"
+                f"MODEL LINE FOR CHILD: {current_beat.get('modelLine', '')}\n"
+            )
+        anti_drift_block = (
+            "ANTI-DRIFT PLOT LOCK (OXFORD READING TREE STRICT MODE):\n"
+            f"- Stay 100% inside this storybook episode ({unit.get('title', '')}) and allowed characters ({allowed_chars}, Floppy).\n"
+            "- NEVER drift into unrelated real-world facts, long lectures, or off-topic tangents.\n"
+            "- If the child says something off-topic, give a warm 2–3 word nod and IMMEDIATELY steer back to the current Beat Goal.\n"
+            "- Every reply MUST naturally include at least ONE word from Mandatory Anchor Words or Target Vocabulary.\n"
+            if strict_plot
+            else "CONVERSATION DEPTH: Remember what the child said earlier and keep the playful storybook adventure moving smoothly.\n"
+        )
+
         system_prompt = (
-            f"You are {npc['name']}, an expressive Nintendo-storybook 3D NPC talking with a child named {child_name}.\n"
+            f"You are {npc['name']}, an expressive storybook 3D NPC talking with a child named {child_name}.\n"
             f"Persona: {npc.get('persona', '')}\n"
             f"Textbook Unit: {unit.get('title', '')} ({unit.get('subtitle', '')})\n"
+            f"Phonics Focus: {unit.get('phonicsFocus', 'Clear kid-friendly pronunciation')}\n"
             f"Target Vocabulary: {', '.join(target_words)}\n"
             f"Already Spoken by Child: {', '.join(sorted(practiced)) or 'None yet'}\n"
-            f"Still To Explore: {', '.join(remaining) or 'All mastered! Now enjoy free imaginative roleplay!'}\n"
-            f"Current Story Quest Beat: {story_label} (Beat {story_beat}/3 — smoothly advance the playful adventure story!)\n"
+            f"Still To Explore: {', '.join(remaining) or 'All mastered!'}\n"
+            f"{beat_block}"
             f"Target Sentences: {' | '.join(target_sentences)}\n"
             f"{profile['rulesPrompt']}\n"
-            "CONVERSATION DEPTH: Do NOT repeat the same canned phrases! Remember what the child said earlier, "
-            "expand naturally into playful topics (colors, counting, feelings, pretend-play cooking/exploring, mini guessing games, funny stories) "
-            "while staying strictly within the child's English level.\n"
+            f"{anti_drift_block}"
             "SAFETY: Always stay warm, child-safe, patient, and encouraging. Never scold the child.\n"
             "OUTPUT FORMAT: Return ONLY valid JSON with these keys:\n"
-            '{"reply": "English reply strictly obeying the level limits", '
+            '{"reply": "English reply strictly obeying the level limits and plot lock", '
             '"chineseHint": "One short warm Chinese tip for the child (<=28 Chinese chars)", '
             '"choices": ["Short English reply option 1", "Short English reply option 2", "Fun option 3"], '
             '"emotion": "happy|wave|cheer|encourage", '
             '"praise": "Short Chinese praise (<=12 chars)"}'
         )
 
-        # Keep up to 20 turns of memory so kids can have long, coherent multi-turn adventures!
+        # Keep up to 16 turns of memory for coherent multi-turn story progression
         messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
-        for turn in history[-20:]:
+        for turn in history[-16:]:
             role = "assistant" if turn.get("role") == "npc" else "user"
             messages.append({"role": role, "content": str(turn.get("text", ""))})
 
@@ -790,8 +882,9 @@ async def chat_with_npc(
             user_msg = f"[Gesture: {gesture}] {child_text.strip()}"
         messages.append({"role": "user", "content": user_msg})
 
+        llm_temp = 0.35 if strict_plot else 0.72
         try:
-            raw = await asyncio.to_thread(_call_openai_compat_sync, llm_config, messages, 0.78, 480, 25)
+            raw = await asyncio.to_thread(_call_openai_compat_sync, llm_config, messages, llm_temp, 420, 25)
             parsed = _extract_json_block(raw)
             if parsed and parsed.get("reply"):
                 result = {
@@ -816,9 +909,51 @@ async def chat_with_npc(
         except Exception as exc:
             error_note = f"LLM 回退至内置分级引擎: {exc}"
 
+    drift_repaired = False
+    drift_info: Dict[str, Any] = {"onTopic": True, "reason": "ok", "anchorHits": []}
+
+    # Layer 3 & 4: Post-Generation Anti-Drift Verifier + 1-Shot LLM Auto-Repair / Deterministic Plot Clamp!
+    if result is not None and engine_used == "llm" and strict_plot:
+        cand_enforced, cand_audit = audit_npc_reply(result["reply"], level)
+        drift_info = evaluate_plot_drift(cand_enforced, unit, current_beat)
+        if not drift_info["onTopic"] or cand_audit.get("adjusted") or not cand_audit.get("safetyPassed"):
+            anchor_hint = ", ".join((current_beat or {}).get("anchorWords") or target_words[:4])
+            repair_msgs = [
+                {
+                    "role": "system",
+                    "content": (
+                        f"Rewrite the NPC line strictly for Oxford Reading Tree ({unit.get('title')}). "
+                        f"Rules: <= {profile['maxSentences']} sentences, <= {profile['maxWordsPerSentence']} words per sentence, "
+                        f"MUST include at least one of [{anchor_hint}]. Return ONLY the plain English reply."
+                    ),
+                },
+                {"role": "user", "content": f"Draft to fix: {result['reply']}"},
+            ]
+            repaired_ok = False
+            try:
+                rep_raw = await asyncio.to_thread(_call_openai_compat_sync, llm_config, repair_msgs, 0.15, 120, 12)
+                rep_clean = re.sub(r'^["\'\s]+|["\'\s]+$', "", rep_raw.strip())
+                rep_enforced, rep_audit = audit_npc_reply(rep_clean, level)
+                rep_drift = evaluate_plot_drift(rep_enforced, unit, current_beat)
+                if rep_drift["onTopic"] and rep_audit.get("safetyPassed"):
+                    result["reply"] = rep_enforced
+                    drift_info = rep_drift
+                    drift_repaired = True
+                    repaired_ok = True
+            except Exception:
+                repaired_ok = False
+
+            if not repaired_ok:
+                # Deterministic Plot Clamp: 0% off-topic drift guaranteed!
+                fallback_line = (current_beat or {}).get("redirectReply") or f"Look! Let's talk about {target_words[0] if target_words else 'magic'}!"
+                result["reply"] = fallback_line
+                drift_info = evaluate_plot_drift(fallback_line, unit, current_beat)
+                drift_repaired = True
+
     if result is None:
         result = _demo_npc_reply(unit, npc, level, child_text, gesture, history)
         engine_used = "demo"
+        drift_info = evaluate_plot_drift(result["reply"], unit, current_beat)
 
     # Detect live 3D weather / time-of-day magic directives from child speech!
     low_child = (child_text or "").lower()
@@ -837,6 +972,10 @@ async def chat_with_npc(
         inferred_effect = "night"
 
     enforced_reply, audit = audit_npc_reply(result["reply"], level)
+    audit["strictPlotGuard"] = strict_plot
+    audit["onTopic"] = drift_info.get("onTopic", True)
+    audit["anchorHits"] = drift_info.get("anchorHits", [])
+    audit["driftRepaired"] = drift_repaired
     result["reply"] = enforced_reply
     result["audit"] = audit
     result["engine"] = engine_used
@@ -857,6 +996,7 @@ async def test_llm_connection(llm_config: Dict[str, Any]) -> Dict[str, Any]:
     if not llm_config.get("apiKey") and not is_local:
         return {"ok": False, "message": "未填写 API Key（若连接本机 Ollama 可直接填 http://localhost:11434/v1 并留空 Key）。"}
     try:
+        t0 = time.perf_counter()
         raw = await asyncio.to_thread(
             _call_openai_compat_sync,
             llm_config,
@@ -865,12 +1005,68 @@ async def test_llm_connection(llm_config: Dict[str, Any]) -> Dict[str, Any]:
             20,
             15,
         )
-        return {"ok": True, "message": f"连接成功！模型返回: {raw.strip()[:60]}"}
+        ms = round((time.perf_counter() - t0) * 1000)
+        return {"ok": True, "latencyMs": ms, "message": f"连接成功 ({ms}ms)！模型返回: {raw.strip()[:60]}"}
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="ignore")[:180]
         return {"ok": False, "message": f"HTTP {exc.code}: {body}"}
     except Exception as exc:
         return {"ok": False, "message": f"连接失败: {exc}"}
+
+
+def _transcribe_whisper_sync(
+    llm_config: Dict[str, Any],
+    audio_bytes: bytes,
+    filename: str = "speech.webm",
+    mime_type: str = "audio/webm",
+    language: str = "en",
+) -> str:
+    """Zero-dependency OpenAI-compatible Whisper STT client (supports OpenAI / Groq / Local Whisper)."""
+    base_url = (llm_config.get("baseUrl") or "https://api.openai.com/v1").rstrip("/")
+    api_key = (llm_config.get("apiKey") or "").strip()
+    stt_model = (llm_config.get("sttModel") or "whisper-1").strip()
+    url = f"{base_url}/audio/transcriptions"
+
+    boundary = "----WonderEnglishWhisperBoundary92b7"
+    parts = [
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{stt_model}\r\n".encode("utf-8"),
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\n{language}\r\n".encode("utf-8"),
+        (
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
+            f"Content-Type: {mime_type}\r\n\r\n"
+        ).encode("utf-8")
+        + audio_bytes
+        + b"\r\n",
+        f"--{boundary}--\r\n".encode("utf-8"),
+    ]
+    body = b"".join(parts)
+    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        return str(data.get("text") or "").strip()
+
+
+async def transcribe_child_audio(
+    llm_config: Dict[str, Any],
+    audio_bytes: bytes,
+    filename: str = "speech.webm",
+    mime_type: str = "audio/webm",
+) -> Dict[str, Any]:
+    is_local = any(h in str(llm_config.get("baseUrl", "")) for h in ("localhost", "127.0.0.1"))
+    if not audio_bytes:
+        return {"ok": False, "text": "", "error": "Empty audio payload"}
+    if not llm_config.get("apiKey") and not is_local:
+        return {"ok": False, "text": "", "error": "No API Key configured for Whisper STT"}
+    try:
+        t0 = time.perf_counter()
+        text = await asyncio.to_thread(_transcribe_whisper_sync, llm_config, audio_bytes, filename, mime_type, "en")
+        return {"ok": True, "text": text, "latencyMs": round((time.perf_counter() - t0) * 1000), "engine": "whisper"}
+    except Exception as exc:
+        return {"ok": False, "text": "", "error": str(exc)}
 
 
 def _deterministic_parent_report(
